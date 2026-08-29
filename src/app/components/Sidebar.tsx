@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { cn } from "./ui/utils";
+import { useProfile } from "../../hooks/useProfile";
+import { useShop } from "../../hooks/useShop";
 import {
   LayoutDashboard,
   Package,
@@ -28,6 +30,24 @@ interface SidebarProps {
 
 export function Sidebar({ currentPage, onPageChange }: SidebarProps) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const { profile } = useProfile();
+  const { shop } = useShop();
+
+  const shopTitle = shop?.name || "Barber Hub";
+  const shopSubtitle = shop?.city ? `${shop.city}, ${shop.country || "Algeria"}` : "Salon Management";
+
+  const displayName = profile?.full_name || "Liam Gallagher";
+  const displayRole = "Shop Owner";
+  const displayAvatar = profile?.avatar_url || "";
+
+  const getInitials = (name: string) => {
+    if (!name) return "LG";
+    const parts = name.trim().split(/\s+/);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    }
+    return name.slice(0, 2).toUpperCase();
+  };
 
   const handleNavigationClick = (pageId: string) => {
     if (!isExpanded) {
@@ -129,6 +149,12 @@ export function Sidebar({ currentPage, onPageChange }: SidebarProps) {
           name: "Settings",
           icon: Settings,
           description: "Preferences"
+        },
+        {
+          id: "subscription",
+          name: "Subscription",
+          icon: Zap,
+          description: "Billing & Plans"
         }
       ]
     }
@@ -162,12 +188,12 @@ export function Sidebar({ currentPage, onPageChange }: SidebarProps) {
             <Scissors className="w-6 h-6 text-sidebar-primary-foreground" />
           </div>
           {isExpanded && (
-            <div className="mt-3 text-center">
-              <h2 className="text-sidebar-foreground font-semibold text-base whitespace-nowrap">
-                Barber Hub
+            <div className="mt-3 text-center max-w-[190px] px-1">
+              <h2 className="text-sidebar-foreground font-semibold text-base whitespace-nowrap truncate" title={shopTitle}>
+                {shopTitle}
               </h2>
-              <p className="text-sidebar-foreground/80 text-xs whitespace-nowrap mt-1">
-                Salon Management
+              <p className="text-sidebar-foreground/80 text-xs whitespace-nowrap truncate mt-0.5" title={shopSubtitle}>
+                {shopSubtitle}
               </p>
             </div>
           )}
@@ -275,17 +301,31 @@ export function Sidebar({ currentPage, onPageChange }: SidebarProps) {
         <div className="p-4 flex justify-center">
           <div className="relative group">
             <div 
-              className="w-12 h-12 bg-gradient-to-br from-sidebar-primary to-sidebar-primary/80 rounded-full flex items-center justify-center shadow-lg hover:scale-110 transition-all duration-300 cursor-pointer"
-              onClick={() => setIsExpanded(!isExpanded)}
+              className="w-12 h-12 bg-gradient-to-br from-sidebar-primary to-sidebar-primary/80 rounded-full flex items-center justify-center shadow-lg hover:scale-110 transition-all duration-300 cursor-pointer overflow-hidden"
+              onClick={() => onPageChange("settings")}
+              title="View Profile Settings"
             >
-              <span className="text-sidebar-primary-foreground font-semibold text-lg">LG</span>
+              {displayAvatar ? (
+                <img
+                  src={displayAvatar}
+                  alt={displayName}
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    (e.target as HTMLElement).style.display = "none";
+                  }}
+                />
+              ) : (
+                <span className="text-sidebar-primary-foreground font-semibold text-base">
+                  {getInitials(displayName)}
+                </span>
+              )}
             </div>
             
             {/* Profile tooltip for collapsed state */}
             {!isExpanded && (
               <div className="absolute left-full ml-4 px-3 py-2 bg-gradient-to-br from-sidebar-primary to-sidebar-primary/90 text-sidebar-primary-foreground rounded-xl opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none whitespace-nowrap z-50 shadow-lg transform translate-x-2 group-hover:translate-x-0">
-                <div className="font-medium text-sm">Liam Gallagher</div>
-                <div className="text-xs opacity-75 mt-1">Shop Manager</div>
+                <div className="font-medium text-sm">{displayName}</div>
+                <div className="text-xs opacity-75 mt-1">{displayRole}</div>
                 {/* Tooltip arrow */}
                 <div className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1 w-2 h-2 bg-sidebar-primary rotate-45" />
               </div>
@@ -293,12 +333,12 @@ export function Sidebar({ currentPage, onPageChange }: SidebarProps) {
 
             {/* Profile info for expanded state */}
             {isExpanded && (
-              <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 text-center">
-                <div className="text-sidebar-foreground font-medium text-sm whitespace-nowrap">
-                  Liam Gallagher
+              <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 text-center pointer-events-none">
+                <div className="text-sidebar-foreground font-medium text-sm whitespace-nowrap max-w-[180px] truncate">
+                  {displayName}
                 </div>
                 <div className="text-sidebar-foreground/80 text-xs whitespace-nowrap">
-                  Shop Manager
+                  {displayRole}
                 </div>
               </div>
             )}

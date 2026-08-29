@@ -7,12 +7,12 @@ import { Label } from "../app/components/ui/label";
 import { Badge } from "../app/components/ui/badge";
 import { Textarea } from "../app/components/ui/textarea";
 import { Plus, Edit, Trash2, Briefcase, Clock, Loader2 } from "lucide-react";
-import { servicesService, Service } from "../services/firebase/services.service";
-import { employeesService, Employee } from "../services/firebase/employees.service";
+import { servicesService, Service } from "../services/supabase/services.service";
+import { employeesService, Employee } from "../services/supabase/employees.service";
 import { useToast } from "../hooks/useToast";
 import { ToastContainer } from "./ToastContainer";
 
-export function ServicesFirebase() {
+export function ServicesSupabase() {
   const [services, setServices] = useState<Service[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);

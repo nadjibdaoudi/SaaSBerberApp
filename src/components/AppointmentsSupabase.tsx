@@ -8,14 +8,14 @@ import { Badge } from "../app/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../app/components/ui/select";
 import { Card, CardContent } from "../app/components/ui/card";
 import { Plus, Calendar as CalendarIcon, Clock, User, Briefcase, CheckCircle, XCircle, Loader2 } from "lucide-react";
-import { appointmentsService, Appointment } from "../services/firebase/appointments.service";
-import { clientsService, Client } from "../services/firebase/clients.service";
-import { servicesService, Service } from "../services/firebase/services.service";
-import { employeesService, Employee } from "../services/firebase/employees.service";
+import { appointmentsService, Appointment } from "../services/supabase/appointments.service";
+import { clientsService, Client } from "../services/supabase/clients.service";
+import { servicesService, Service } from "../services/supabase/services.service";
+import { employeesService, Employee } from "../services/supabase/employees.service";
 import { useToast } from "../hooks/useToast";
 import { ToastContainer } from "./ToastContainer";
 
-export function AppointmentsFirebase() {
+export function AppointmentsSupabase() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [services, setServices] = useState<Service[]>([]);

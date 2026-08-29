@@ -1,3 +1,4 @@
+import { supabase } from '../../lib/supabase';
 export interface Employee {
   id?: string;
   name: string;
@@ -28,38 +29,45 @@ const listeners: Set<(employees: Employee[]) => void> = new Set();
 const notify = () => listeners.forEach((cb) => cb([...employees]));
 
 export const employeesService = {
-  subscribeToEmployees: (callback: (employees: Employee[]) => void) => {
-    listeners.add(callback);
-    callback([...employees]);
-    return () => listeners.delete(callback);
+  subscribeToEmployees: (callback: (data: any[]) => void) => {
+    supabase.from('employees').select('*').then(({ data, error }) => {
+      if (error) console.error('Error fetching employees:', error);
+      if (data) callback(data);
+    });
+    
+    const channel = supabase.channel('custom-all-channel')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'employees' }, (payload) => {
+        supabase.from('employees').select('*').then(({ data }) => {
+          if (data) callback(data);
+        });
+      })
+      .subscribe();
+      
+    return () => {
+      supabase.removeChannel(channel);
+    };
   },
-
-  getEmployees: async (): Promise<Employee[]> => [...employees],
-
-  getEmployee: async (id: string): Promise<Employee | null> =>
-    employees.find((e) => e.id === id) || null,
-
-  addEmployee: async (employee: Omit<Employee, "id">): Promise<string> => {
-    const id = String(nextId++);
-    employees = [{ ...employee, id, createdAt: new Date(), updatedAt: new Date() }, ...employees];
-    notify();
-    return id;
+  getEmployeess: async (): Promise<any[]> => {
+    const { data, error } = await supabase.from('employees').select('*');
+    if (error) throw error;
+    return data || [];
   },
-
-  updateEmployee: async (id: string, data: Partial<Employee>): Promise<void> => {
-    employees = employees.map((e) => e.id === id ? { ...e, ...data, updatedAt: new Date() } : e);
-    notify();
+  getEmployees: async (id: string): Promise<any | null> => {
+    const { data, error } = await supabase.from('employees').select('*').eq('id', id).single();
+    if (error) throw error;
+    return data;
   },
-
-  deleteEmployee: async (id: string): Promise<void> => {
-    employees = employees.filter((e) => e.id !== id);
-    notify();
+  addEmployees: async (item: any): Promise<string> => {
+    const { data, error } = await supabase.from('employees').insert([item]).select().single();
+    if (error) throw error;
+    return data.id;
   },
-
-  updateEmployeeStats: async (employeeId: string): Promise<void> => {
-    employees = employees.map((e) =>
-      e.id === employeeId ? { ...e, appointmentsCount: e.appointmentsCount + 1 } : e
-    );
-    notify();
+  updateEmployees: async (id: string, item: any): Promise<void> => {
+    const { error } = await supabase.from('employees').update(item).eq('id', id);
+    if (error) throw error;
+  },
+  deleteEmployees: async (id: string): Promise<void> => {
+    const { error } = await supabase.from('employees').delete().eq('id', id);
+    if (error) throw error;
   },
 };

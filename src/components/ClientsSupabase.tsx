@@ -7,12 +7,12 @@ import { Label } from "../app/components/ui/label";
 import { Badge } from "../app/components/ui/badge";
 import { Card, CardContent } from "../app/components/ui/card";
 import { Plus, Edit, Trash2, User, Mail, Phone, DollarSign, Calendar, Loader2, ArrowLeft } from "lucide-react";
-import { clientsService, Client } from "../services/firebase/clients.service";
-import { appointmentsService, Appointment } from "../services/firebase/appointments.service";
+import { clientsService, Client } from "../services/supabase/clients.service";
+import { appointmentsService, Appointment } from "../services/supabase/appointments.service";
 import { useToast } from "../hooks/useToast";
 import { ToastContainer } from "./ToastContainer";
 
-export function ClientsFirebase() {
+export function ClientsSupabase() {
   const [clients, setClients] = useState<Client[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);

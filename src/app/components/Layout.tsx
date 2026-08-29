@@ -1,68 +1,103 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Sidebar } from "./Sidebar";
 import { NewDashboard } from "./NewDashboard";
 import { Products } from "./Products";
-import { ServicesFirebase } from "../../components/ServicesFirebase";
-import { ClientsFirebase } from "../../components/ClientsFirebase";
-import { EmployeesFirebase } from "../../components/EmployeesFirebase";
-import { AppointmentsFirebase } from "../../components/AppointmentsFirebase";
+import { ServicesSupabase } from "../../components/ServicesSupabase";
+import { ClientsSupabase } from "../../components/ClientsSupabase";
+import { EmployeesSupabase } from "../../components/EmployeesSupabase";
+import { AppointmentsSupabase } from "../../components/AppointmentsSupabase";
 import { Reports } from "./Reports";
 import { Pricing } from "./Pricing";
 import { Login } from "./Login";
 import { Register } from "./Register";
-
-const Settings = () => (
-  <div className="p-6">
-    <h1 className="text-3xl font-bold mb-4">Settings & Profile</h1>
-    <p className="text-muted-foreground">Configure your business settings and manage your profile</p>
-  </div>
-);
-
-const POS = () => (
-  <div className="p-6">
-    <h1 className="text-3xl font-bold mb-4">POS / Checkout</h1>
-    <p className="text-muted-foreground">Point of sale system - Coming soon</p>
-  </div>
-);
-
-const Inventory = () => (
-  <div className="p-6">
-    <h1 className="text-3xl font-bold mb-4">Inventory Management</h1>
-    <p className="text-muted-foreground">Track your product stock - Coming soon</p>
-  </div>
-);
-
-const Expenses = () => (
-  <div className="p-6">
-    <h1 className="text-3xl font-bold mb-4">Expenses</h1>
-    <p className="text-muted-foreground">Track daily shop expenses - Coming soon</p>
-  </div>
-);
-
-const Offers = () => (
-  <div className="p-6">
-    <h1 className="text-3xl font-bold mb-4">Offers & Loyalty</h1>
-    <p className="text-muted-foreground">Manage packages and promotions - Coming soon</p>
-  </div>
-);
+import { POS } from "./POS";
+import { Inventory } from "./Inventory";
+import { Expenses } from "./Expenses";
+import { Offers } from "./Offers";
+import { Settings } from "./Settings";
+import { Subscription } from "./Subscription";
+import { ShopSetup } from "./ShopSetup";
+import { supabase } from "../../lib/supabase";
+import { useShop } from "../../hooks/useShop";
+import { Loader2 } from "lucide-react";
 
 export function Layout() {
-  const [currentPage, setCurrentPage] = useState("pricing");
+  const [currentPage, setCurrentPage] = useState("login");
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const { shop, loading: shopLoading, fetchShop } = useShop();
+
+  useEffect(() => {
+    if (!supabase) return;
+
+    // Check existing session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      const isAuth = !!session;
+      setIsAuthenticated(isAuth);
+      if (isAuth) {
+        setCurrentPage((prev) => (prev === "login" || prev === "register" || prev === "pricing" ? "dashboard" : prev));
+      }
+    });
+
+    // Listen for auth changes (such as login, register, logout, OAuth redirect)
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      const isAuth = !!session;
+      setIsAuthenticated(isAuth);
+      if (isAuth) {
+        setCurrentPage((prev) => (prev === "login" || prev === "register" || prev === "pricing" ? "dashboard" : prev));
+      } else {
+        setCurrentPage("login");
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const authPages = ["login", "register", "pricing"];
+  const isAuthRoute = authPages.includes(currentPage);
+
+  // If user is authenticated, not on login/register/pricing, but has no shop yet
+  if (isAuthenticated && !isAuthRoute) {
+    if (shopLoading && !shop) {
+      return (
+        <div className="flex h-screen w-full items-center justify-center bg-background">
+          <div className="flex flex-col items-center gap-3">
+            <Loader2 className="w-8 h-8 animate-spin text-primary" />
+            <p className="text-sm text-muted-foreground">Loading workspace...</p>
+          </div>
+        </div>
+      );
+    }
+
+    if (!shop) {
+      return (
+        <ShopSetup
+          onCompleted={() => {
+            fetchShop();
+            setCurrentPage("dashboard");
+          }}
+        />
+      );
+    }
+  }
 
   const renderContent = () => {
     switch (currentPage) {
       case "dashboard":
         return <NewDashboard />;
       case "appointments":
-        return <AppointmentsFirebase />;
+        return <AppointmentsSupabase />;
       case "pos":
         return <POS />;
       case "employees":
-        return <EmployeesFirebase />;
+        return <EmployeesSupabase />;
       case "clients":
-        return <ClientsFirebase />;
+        return <ClientsSupabase />;
       case "services":
-        return <ServicesFirebase />;
+        return <ServicesSupabase />;
       case "products":
         return <Products />;
       case "inventory":
@@ -74,7 +109,9 @@ export function Layout() {
       case "reports":
         return <Reports />;
       case "settings":
-        return <Settings />;
+        return <Settings onNavigate={setCurrentPage} />;
+      case "subscription":
+        return <Subscription />;
       case "pricing":
         return <Pricing onNavigate={setCurrentPage} />;
       case "login":
@@ -86,9 +123,7 @@ export function Layout() {
     }
   };
 
-  // Pages that don't need sidebar
-  const authPages = ["login", "register", "pricing"];
-  const showSidebar = !authPages.includes(currentPage);
+  const showSidebar = !isAuthRoute && isAuthenticated;
 
   return (
     <div className="flex h-screen bg-background">
@@ -97,7 +132,7 @@ export function Layout() {
           <Sidebar currentPage={currentPage} onPageChange={setCurrentPage} />
         </div>
       )}
-      <main className={`flex-1 overflow-auto ${showSidebar ? 'p-6' : ''}`}>
+      <main className={`flex-1 overflow-auto ${showSidebar ? "p-6" : ""}`}>
         {renderContent()}
       </main>
     </div>

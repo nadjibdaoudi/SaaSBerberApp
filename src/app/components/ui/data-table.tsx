@@ -106,9 +106,9 @@ export function DataTable<T extends Record<string, any>>({
           <table className="w-full">
             <thead className="bg-muted/50 border-y border-border">
               <tr>
-                {columns.map((column) => (
+                {columns.map((column, colIndex) => (
                   <th
-                    key={column.key}
+                    key={column.key || colIndex}
                     className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider cursor-pointer hover:bg-muted/70 transition-colors"
                     onClick={() => column.sortable && handleSort(column.key)}
                   >
@@ -137,12 +137,12 @@ export function DataTable<T extends Record<string, any>>({
               ) : (
                 paginatedData.map((item, index) => (
                   <tr
-                    key={index}
+                    key={item.id || index}
                     onClick={() => onRowClick?.(item)}
                     className={onRowClick ? "cursor-pointer hover:bg-muted/30 transition-colors" : ""}
                   >
-                    {columns.map((column) => (
-                      <td key={column.key} className="px-6 py-4 text-sm text-foreground">
+                    {columns.map((column, colIndex) => (
+                      <td key={column.key || colIndex} className="px-6 py-4 text-sm text-foreground">
                         {column.render ? column.render(item) : item[column.key]}
                       </td>
                     ))}

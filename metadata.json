@@ -1,0 +1,6 @@
+{
+  "name": "Barber Hub",
+  "description": "Comprehensive barber shop and salon management dashboard with appointment scheduling, inventory, client management, and Supabase authentication.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

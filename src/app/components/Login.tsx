@@ -1,237 +1,561 @@
 import { useState } from "react";
-import { Scissors, Mail, Lock, Eye, EyeOff } from "lucide-react";
+import {
+  Scissors,
+  Star,
+  Mail,
+  Phone,
+  HelpCircle,
+  Shield,
+  CheckCircle2,
+  X,
+  Loader2,
+  MessageSquare,
+  Lock,
+  UserPlus
+} from "lucide-react";
 import { Button } from "./ui/button";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
-import { Card, CardContent, CardHeader } from "./ui/card";
-import { Checkbox } from "./ui/checkbox";
+import { Card, CardContent } from "./ui/card";
+import { supabase } from "../../lib/supabase";
 
 interface LoginProps {
   onNavigate?: (page: string) => void;
+  initialMode?: "signin" | "signup";
 }
 
-export function Login({ onNavigate }: LoginProps) {
-  const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [rememberMe, setRememberMe] = useState(false);
+export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
+  const [mode, setMode] = useState<"signin" | "signup">(initialMode);
+  const [loadingProvider, setLoadingProvider] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isContactOpen, setIsContactOpen] = useState(false);
+  const [activeLegalModal, setActiveLegalModal] = useState<"terms" | "privacy" | null>(null);
 
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    console.log("Login:", { email, password, rememberMe });
-    // Navigate to dashboard after successful login
-    onNavigate?.("dashboard");
+  const handleOAuthSignIn = async (providerName: "Google" | "Apple" | "Microsoft") => {
+    setErrorMsg(null);
+
+    if (!supabase) {
+      console.error("Supabase client is not initialized.");
+      setErrorMsg("Authentication service is temporarily unavailable. Please check your connection.");
+      return;
+    }
+
+    let provider: "google" | "apple" | "azure" = "google";
+    if (providerName === "Apple") provider = "apple";
+    if (providerName === "Microsoft") provider = "azure";
+
+    try {
+      setLoadingProvider(providerName);
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: window.location.origin,
+        },
+      });
+
+      if (error) {
+        throw error;
+      }
+    } catch (error: any) {
+      console.error(`Supabase OAuth error for ${providerName}:`, error);
+      setErrorMsg(`${providerName} sign-in failed. Please try again.`);
+      setLoadingProvider(null);
+    }
   };
 
-  const handleSocialLogin = (provider: string) => {
-    console.log(`Login with ${provider}`);
-  };
+  const testimonials = [
+    {
+      quote:
+        "Excellent experience. The platform makes managing my appointments and staff schedules much easier.",
+      author: "Karim Benali",
+      role: "Barbershop Owner",
+      rating: 5,
+    },
+    {
+      quote:
+        "Simple, fast and professional. Everything I need for daily operations is organized in one place.",
+      author: "Samir Rahmani",
+      role: "Studio Founder & Master Barber",
+      rating: 5,
+    },
+    {
+      quote:
+        "The transition was seamless. It has significantly reduced no-shows and simplified our client management.",
+      author: "Yassine Meziani",
+      role: "Barber Salon Director",
+      rating: 5,
+    },
+  ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-950 via-slate-900 to-teal-950 flex items-center justify-center p-6">
-      {/* Background decoration */}
+    <div className="min-h-screen bg-gradient-to-br from-emerald-950 via-slate-900 to-teal-950 text-white flex flex-col justify-between p-4 sm:p-6 md:p-10 relative overflow-hidden">
+      {/* Background ambient lighting */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-20 left-20 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-20 right-20 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl" />
+        <div className="absolute -top-32 -left-32 w-96 h-96 bg-emerald-500/15 rounded-full blur-3xl" />
+        <div className="absolute top-1/2 -right-32 w-96 h-96 bg-teal-500/15 rounded-full blur-3xl" />
+        <div className="absolute -bottom-32 left-1/3 w-96 h-96 bg-emerald-600/10 rounded-full blur-3xl" />
       </div>
 
-      <div className="w-full max-w-md relative z-10">
-        {/* Back to Pricing Link */}
-        <div className="text-center mb-4">
-          <button
-            onClick={() => onNavigate?.("pricing")}
-            className="text-emerald-300 hover:text-emerald-200 text-sm transition-colors"
-          >
-            ← Back to Pricing
-          </button>
-        </div>
-
-        {/* Logo and Header */}
-        <div className="text-center mb-8">
-          <div className="w-16 h-16 bg-gradient-to-br from-emerald-500 to-teal-500 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-emerald-500/30">
-            <Scissors className="w-8 h-8 text-white" />
+      {/* Top Navigation Bar */}
+      <header className="relative z-10 max-w-6xl w-full mx-auto flex items-center justify-between py-2">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 bg-gradient-to-br from-emerald-500 to-teal-500 rounded-xl flex items-center justify-center shadow-lg shadow-emerald-500/30">
+            <Scissors className="w-6 h-6 text-white" />
           </div>
-          <h1 className="text-4xl font-bold text-white mb-2">Welcome Back</h1>
-          <p className="text-emerald-200/70">Sign in to your Barber Hub account</p>
+          <div>
+            <span className="text-xl font-bold tracking-tight text-white block leading-tight">
+              Barber Hub
+            </span>
+            <span className="text-xs text-emerald-300/70 font-medium">
+              Management Platform
+            </span>
+          </div>
         </div>
 
-        {/* Login Card */}
-        <Card className="border-emerald-500/20 bg-slate-900/50 backdrop-blur-xl shadow-2xl">
-          <CardHeader className="text-center pb-4">
-            <h2 className="text-xl font-semibold text-white">Sign In</h2>
-          </CardHeader>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setIsContactOpen(true)}
+            className="text-emerald-200/80 hover:text-white hover:bg-emerald-500/10 gap-1.5"
+          >
+            <HelpCircle className="w-4 h-4 text-emerald-400" />
+            <span>Contact Us</span>
+          </Button>
+        </div>
+      </header>
 
-          <CardContent>
-            <form onSubmit={handleLogin} className="space-y-4">
-              {/* Email Field */}
-              <div className="space-y-2">
-                <Label htmlFor="email" className="text-emerald-100">
-                  Email Address
-                </Label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-emerald-400/50" />
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="you@example.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="pl-11 bg-slate-800/50 border-emerald-500/20 text-white placeholder:text-slate-500 focus:border-emerald-500/50 focus:ring-emerald-500/20"
-                    required
-                  />
+      {/* Main Authentication & Social Proof Area */}
+      <main className="relative z-10 max-w-6xl w-full mx-auto my-auto py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+          
+          {/* Left Column: Sign In / Sign Up Card */}
+          <div className="lg:col-span-5 w-full max-w-md mx-auto lg:max-w-none">
+            <Card className="border-emerald-500/20 bg-slate-900/75 backdrop-blur-xl shadow-2xl rounded-2xl overflow-hidden">
+              <div className="p-6 sm:p-8 space-y-6">
+                
+                {/* Header */}
+                <div className="space-y-2">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs font-medium">
+                    {mode === "signin" ? (
+                      <>
+                        <Lock className="w-3.5 h-3.5" />
+                        <span>Secure Sign In</span>
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus className="w-3.5 h-3.5" />
+                        <span>New Business Account</span>
+                      </>
+                    )}
+                  </div>
+                  <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                    {mode === "signin" ? "Welcome to Barber Hub" : "Create Your Account"}
+                  </h1>
+                  <p className="text-sm text-emerald-200/70">
+                    {mode === "signin"
+                      ? "Sign in to manage your appointments, staff, and barbershop operations."
+                      : "Sign up with your preferred provider to set up your business profile."}
+                  </p>
                 </div>
-              </div>
 
-              {/* Password Field */}
-              <div className="space-y-2">
-                <Label htmlFor="password" className="text-emerald-100">
-                  Password
-                </Label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-emerald-400/50" />
-                  <Input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="pl-11 pr-11 bg-slate-800/50 border-emerald-500/20 text-white placeholder:text-slate-500 focus:border-emerald-500/50 focus:ring-emerald-500/20"
-                    required
-                  />
+                {/* Error message alert */}
+                {errorMsg && (
+                  <div className="p-3.5 rounded-xl bg-red-500/15 border border-red-500/30 text-red-200 text-sm flex items-start gap-2.5 animate-in fade-in duration-200">
+                    <span className="w-2 h-2 rounded-full bg-red-400 mt-1.5 flex-shrink-0" />
+                    <span className="flex-1">{errorMsg}</span>
+                  </div>
+                )}
+
+                {/* Social Sign-In Buttons */}
+                <div className="space-y-3 pt-2">
+                  
+                  {/* Google */}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!!loadingProvider}
+                    onClick={() => handleOAuthSignIn("Google")}
+                    className="w-full h-12 bg-slate-800/60 hover:bg-slate-800 border-emerald-500/25 hover:border-emerald-500/50 text-white font-medium shadow-sm transition-all flex items-center justify-center gap-3 rounded-xl"
+                  >
+                    {loadingProvider === "Google" ? (
+                      <Loader2 className="w-5 h-5 animate-spin text-emerald-400" />
+                    ) : (
+                      <svg className="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24">
+                        <path
+                          fill="#EA4335"
+                          d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.8 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.3 8.9 5 12 5z"
+                        />
+                        <path
+                          fill="#4285F4"
+                          d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.8z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M5.3 14.8c-.2-.7-.4-1.5-.4-2.3 0-.8.1-1.6.4-2.3L1.6 7.4C.6 9.4 0 11.6 0 14s.6 4.6 1.6 6.6l3.7-2.8z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.3-6.7-5.2L1.6 16C3.5 19.8 7.4 23 12 23z"
+                        />
+                      </svg>
+                    )}
+                    <span>Continue with Google</span>
+                  </Button>
+
+                  {/* Apple */}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!!loadingProvider}
+                    onClick={() => handleOAuthSignIn("Apple")}
+                    className="w-full h-12 bg-slate-800/60 hover:bg-slate-800 border-emerald-500/25 hover:border-emerald-500/50 text-white font-medium shadow-sm transition-all flex items-center justify-center gap-3 rounded-xl"
+                  >
+                    {loadingProvider === "Apple" ? (
+                      <Loader2 className="w-5 h-5 animate-spin text-emerald-400" />
+                    ) : (
+                      <svg className="w-5 h-5 fill-current flex-shrink-0" viewBox="0 0 24 24">
+                        <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.87c.66-.82 1.11-1.96.99-3.1-.96.04-2.13.64-2.82 1.46-.61.72-1.15 1.88-1.01 2.99 1.07.08 2.18-.53 2.84-1.35z" />
+                      </svg>
+                    )}
+                    <span>Continue with Apple</span>
+                  </Button>
+
+                  {/* Microsoft */}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!!loadingProvider}
+                    onClick={() => handleOAuthSignIn("Microsoft")}
+                    className="w-full h-12 bg-slate-800/60 hover:bg-slate-800 border-emerald-500/25 hover:border-emerald-500/50 text-white font-medium shadow-sm transition-all flex items-center justify-center gap-3 rounded-xl"
+                  >
+                    {loadingProvider === "Microsoft" ? (
+                      <Loader2 className="w-5 h-5 animate-spin text-emerald-400" />
+                    ) : (
+                      <svg className="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24">
+                        <path fill="#F25022" d="M1 1h10v10H1z" />
+                        <path fill="#7FBA00" d="M13 1h10v10H13z" />
+                        <path fill="#00A4EF" d="M1 13h10v10H1z" />
+                        <path fill="#FFB900" d="M13 13h10v10H13z" />
+                      </svg>
+                    )}
+                    <span>Continue with Microsoft</span>
+                  </Button>
+                </div>
+
+                {/* Toggle Sign In / Create Account */}
+                <div className="pt-2 text-center text-xs text-emerald-200/70 border-t border-emerald-500/15">
+                  {mode === "signin" ? (
+                    <p>
+                      Don't have an account?{" "}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setMode("signup");
+                          if (onNavigate) onNavigate("register");
+                        }}
+                        className="text-emerald-400 hover:text-emerald-300 font-semibold underline underline-offset-2 transition-colors ml-1"
+                      >
+                        Create Account
+                      </button>
+                    </p>
+                  ) : (
+                    <p>
+                      Already have an account?{" "}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setMode("signin");
+                          if (onNavigate) onNavigate("login");
+                        }}
+                        className="text-emerald-400 hover:text-emerald-300 font-semibold underline underline-offset-2 transition-colors ml-1"
+                      >
+                        Sign In
+                      </button>
+                    </p>
+                  )}
+                </div>
+
+                {/* Trust and security badges */}
+                <div className="flex items-center justify-center gap-4 text-xs text-emerald-300/60">
+                  <span className="flex items-center gap-1">
+                    <Shield className="w-3.5 h-3.5 text-emerald-400" />
+                    Encrypted Auth
+                  </span>
+                  <span>•</span>
+                  <span className="flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                    Instant Setup
+                  </span>
+                </div>
+
+                {/* Legal note */}
+                <p className="text-xs text-center text-emerald-200/50 pt-1 leading-relaxed">
+                  By continuing, you agree to our{" "}
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-emerald-400/50 hover:text-emerald-400 transition-colors"
+                    onClick={() => setActiveLegalModal("terms")}
+                    className="text-emerald-400 hover:text-emerald-300 underline underline-offset-2 transition-colors"
                   >
-                    {showPassword ? (
-                      <EyeOff className="w-5 h-5" />
-                    ) : (
-                      <Eye className="w-5 h-5" />
-                    )}
+                    Terms of Service
+                  </button>{" "}
+                  and{" "}
+                  <button
+                    type="button"
+                    onClick={() => setActiveLegalModal("privacy")}
+                    className="text-emerald-400 hover:text-emerald-300 underline underline-offset-2 transition-colors"
+                  >
+                    Privacy Policy
                   </button>
-                </div>
+                  .
+                </p>
+
               </div>
+            </Card>
+          </div>
 
-              {/* Remember Me & Forgot Password */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="remember"
-                    checked={rememberMe}
-                    onCheckedChange={(checked) => setRememberMe(checked === true)}
-                    className="border-emerald-500/30 data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600"
-                  />
-                  <Label
-                    htmlFor="remember"
-                    className="text-sm text-emerald-200/80 cursor-pointer"
-                  >
-                    Remember me
-                  </Label>
-                </div>
-                <button
-                  type="button"
-                  className="text-sm text-emerald-400 hover:text-emerald-300 transition-colors"
-                >
-                  Forgot Password?
-                </button>
+          {/* Right Column: Customer Reviews / Testimonials */}
+          <div className="lg:col-span-7 space-y-6">
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs font-semibold uppercase tracking-wider">
+                <Star className="w-3.5 h-3.5 fill-emerald-400 text-emerald-400" />
+                <span>Verified Feedback</span>
               </div>
-
-              {/* Sign In Button */}
-              <Button
-                type="submit"
-                className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-lg shadow-emerald-500/30"
-                size="lg"
-              >
-                Sign In
-              </Button>
-            </form>
-
-            {/* Divider */}
-            <div className="relative my-6">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-emerald-500/20" />
-              </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="px-4 bg-slate-900/50 text-emerald-200/60">
-                  Or continue with
-                </span>
-              </div>
-            </div>
-
-            {/* Social Login Buttons */}
-            <div className="space-y-3">
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full bg-slate-800/30 border-emerald-500/20 text-emerald-100 hover:bg-slate-800/50 hover:border-emerald-500/40"
-                onClick={() => handleSocialLogin("Google")}
-              >
-                <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24">
-                  <path
-                    fill="currentColor"
-                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                  />
-                  <path
-                    fill="currentColor"
-                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                  />
-                  <path
-                    fill="currentColor"
-                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                  />
-                  <path
-                    fill="currentColor"
-                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                  />
-                </svg>
-                Continue with Google
-              </Button>
-
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full bg-slate-800/30 border-emerald-500/20 text-emerald-100 hover:bg-slate-800/50 hover:border-emerald-500/40"
-                onClick={() => handleSocialLogin("Apple")}
-              >
-                <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
-                </svg>
-                Continue with Apple
-              </Button>
-
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full bg-slate-800/30 border-emerald-500/20 text-emerald-100 hover:bg-slate-800/50 hover:border-emerald-500/40"
-                onClick={() => handleSocialLogin("Microsoft")}
-              >
-                <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M11.4 24H0V12.6h11.4V24zM24 24H12.6V12.6H24V24zM11.4 11.4H0V0h11.4v11.4zm12.6 0H12.6V0H24v11.4z" />
-                </svg>
-                Continue with Microsoft
-              </Button>
-            </div>
-
-            {/* Sign Up Link */}
-            <div className="mt-6 text-center">
-              <p className="text-sm text-emerald-200/60">
-                Don't have an account?{" "}
-                <button
-                  onClick={() => onNavigate?.("register")}
-                  className="text-emerald-400 hover:text-emerald-300 font-medium transition-colors"
-                >
-                  Sign up for free
-                </button>
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                Built for Barbers & Salon Professionals
+              </h2>
+              <p className="text-sm text-emerald-200/70 max-w-xl">
+                See how shop owners and master barbers streamline their business with Barber Hub.
               </p>
             </div>
-          </CardContent>
-        </Card>
 
-        {/* Footer */}
-        <p className="text-center text-emerald-200/40 text-xs mt-8">
-          Protected by enterprise-grade security
-        </p>
-      </div>
+            {/* Testimonials List */}
+            <div className="grid gap-4 sm:gap-4">
+              {testimonials.map((t, idx) => (
+                <Card
+                  key={idx}
+                  className="border-emerald-500/20 bg-slate-900/50 backdrop-blur-md rounded-xl p-5 hover:border-emerald-500/40 transition-colors"
+                >
+                  <CardContent className="p-0 space-y-3">
+                    {/* Star Rating */}
+                    <div className="flex items-center gap-1">
+                      {Array.from({ length: t.rating }).map((_, i) => (
+                        <Star
+                          key={i}
+                          className="w-4 h-4 fill-emerald-400 text-emerald-400"
+                        />
+                      ))}
+                    </div>
+
+                    {/* Quote */}
+                    <p className="text-sm text-emerald-100/90 leading-relaxed italic">
+                      "{t.quote}"
+                    </p>
+
+                    {/* Author info */}
+                    <div className="flex items-center justify-between pt-1 border-t border-emerald-500/10">
+                      <div>
+                        <p className="text-sm font-semibold text-white">
+                          {t.author}
+                        </p>
+                        <p className="text-xs text-emerald-300/70">
+                          {t.role}
+                        </p>
+                      </div>
+                      <div className="w-8 h-8 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-xs font-bold text-emerald-300">
+                        {t.author.charAt(0)}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+
+            {/* Quick Contact Prompt */}
+            <div className="flex items-center justify-between p-4 rounded-xl bg-emerald-950/40 border border-emerald-500/20">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-300">
+                  <MessageSquare className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-white">Need help getting started?</p>
+                  <p className="text-xs text-emerald-200/60">Our support team is available to assist you.</p>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsContactOpen(true)}
+                className="bg-transparent border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/20 hover:text-white text-xs h-8"
+              >
+                Contact Us
+              </Button>
+            </div>
+
+          </div>
+
+        </div>
+      </main>
+
+      {/* Footer / Legal Links */}
+      <footer className="relative z-10 max-w-6xl w-full mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 py-4 text-xs text-emerald-200/40 border-t border-emerald-500/10">
+        <p>© {new Date().getFullYear()} Barber Hub. All rights reserved.</p>
+        <div className="flex items-center gap-6">
+          <button
+            onClick={() => setActiveLegalModal("terms")}
+            className="hover:text-emerald-300 transition-colors"
+          >
+            Terms of Service
+          </button>
+          <button
+            onClick={() => setActiveLegalModal("privacy")}
+            className="hover:text-emerald-300 transition-colors"
+          >
+            Privacy Policy
+          </button>
+          <button
+            onClick={() => setIsContactOpen(true)}
+            className="hover:text-emerald-300 transition-colors"
+          >
+            Contact Support
+          </button>
+        </div>
+      </footer>
+
+      {/* Contact Us Modal */}
+      {isContactOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="w-full max-w-md bg-slate-900 border border-emerald-500/30 rounded-2xl p-6 shadow-2xl relative space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-emerald-500/20">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-400">
+                  <Mail className="w-4 h-4" />
+                </div>
+                <h3 className="text-lg font-bold text-white">Contact Us</h3>
+              </div>
+              <button
+                onClick={() => setIsContactOpen(false)}
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-emerald-200/60 hover:text-white hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-sm text-emerald-200/80 leading-relaxed">
+              Have questions about Barber Hub, enterprise features, or need assistance? Reach out directly to our team:
+            </p>
+
+            <div className="space-y-3">
+              <a
+                href="mailto:support@barberhub.com"
+                className="flex items-center gap-3 p-3.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-emerald-500/20 transition-all text-sm group"
+              >
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400 group-hover:bg-emerald-500/20">
+                  <Mail className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="font-semibold text-white">Email Support</p>
+                  <p className="text-xs text-emerald-300/80">support@barberhub.com</p>
+                </div>
+              </a>
+
+              <div className="flex items-center gap-3 p-3.5 rounded-xl bg-slate-800/60 border border-emerald-500/20 text-sm">
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400">
+                  <Phone className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="font-semibold text-white">Direct Support Line</p>
+                  <p className="text-xs text-emerald-300/80">+1 (800) 555-0199 (Mon - Fri)</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-2">
+              <Button
+                type="button"
+                onClick={() => setIsContactOpen(false)}
+                className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl"
+              >
+                Close
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Legal Modal (Terms / Privacy) */}
+      {activeLegalModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="w-full max-w-lg bg-slate-900 border border-emerald-500/30 rounded-2xl p-6 shadow-2xl relative space-y-4 max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between pb-3 border-b border-emerald-500/20 flex-shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-400">
+                  <Shield className="w-4 h-4" />
+                </div>
+                <h3 className="text-lg font-bold text-white capitalize">
+                  {activeLegalModal === "terms" ? "Terms of Service" : "Privacy Policy"}
+                </h3>
+              </div>
+              <button
+                onClick={() => setActiveLegalModal(null)}
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-emerald-200/60 hover:text-white hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto pr-1 text-sm text-emerald-200/80 space-y-3 flex-1">
+              {activeLegalModal === "terms" ? (
+                <>
+                  <p>
+                    Welcome to Barber Hub. By accessing or using our barbershop management platform, you agree to be bound by these Terms of Service.
+                  </p>
+                  <h4 className="font-semibold text-white pt-2">1. Use of Service</h4>
+                  <p>
+                    Barber Hub provides scheduling, point-of-sale, customer management, and analytics software for barbershops and salons. You agree to use the service in compliance with all applicable laws and regulations.
+                  </p>
+                  <h4 className="font-semibold text-white pt-2">2. User Accounts & Security</h4>
+                  <p>
+                    You are responsible for maintaining the security of your authentication credentials. Barber Hub utilizes industry-standard OAuth providers for account authentication.
+                  </p>
+                  <h4 className="font-semibold text-white pt-2">3. Subscription & Billing</h4>
+                  <p>
+                    Shop accounts are managed under shop-level subscription parameters. All features and data retention comply with our service level agreement.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p>
+                    Your privacy is critically important to us. This Privacy Policy explains how Barber Hub collects, uses, and protects your information.
+                  </p>
+                  <h4 className="font-semibold text-white pt-2">1. Information We Collect</h4>
+                  <p>
+                    When you sign in via OAuth (Google, Apple, or Microsoft), we receive basic profile information (such as your name and email address) to authenticate your identity.
+                  </p>
+                  <h4 className="font-semibold text-white pt-2">2. Data Security & Storage</h4>
+                  <p>
+                    All business data, appointments, and client records are stored securely in encrypted cloud databases protected by Row-Level Security (RLS).
+                  </p>
+                  <h4 className="font-semibold text-white pt-2">3. No Data Selling</h4>
+                  <p>
+                    We do not sell, rent, or monetize your personal or shop data with third parties.
+                  </p>
+                </>
+              )}
+            </div>
+
+            <div className="pt-2 flex-shrink-0">
+              <Button
+                type="button"
+                onClick={() => setActiveLegalModal(null)}
+                className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl"
+              >
+                I Understand
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

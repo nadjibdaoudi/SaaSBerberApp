@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { DataTable, Column } from "./ui/data-table";
 import { Modal } from "./ui/modal";
 import { Button } from "./ui/button";
@@ -7,71 +7,18 @@ import { Label } from "./ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Badge } from "./ui/badge";
 import { Plus, Edit, Trash2, Package, AlertCircle } from "lucide-react";
-
-interface Product {
-  id: string;
-  name: string;
-  category: string;
-  price: number;
-  stock: number;
-  sku: string;
-  status: "in-stock" | "low-stock" | "out-of-stock";
-  discount?: number;
-}
+import { Product, productsService } from "../../services/supabase/products.service";
 
 export function Products() {
-  const [products, setProducts] = useState<Product[]>([
-    {
-      id: "1",
-      name: "Premium Hair Treatment",
-      category: "Hair Care",
-      price: 89.99,
-      stock: 45,
-      sku: "HT-001",
-      status: "in-stock",
-    },
-    {
-      id: "2",
-      name: "Professional Scissors Set",
-      category: "Tools",
-      price: 149.99,
-      stock: 5,
-      sku: "TS-002",
-      status: "low-stock",
-    },
-    {
-      id: "3",
-      name: "Organic Shampoo",
-      category: "Hair Care",
-      price: 24.99,
-      stock: 0,
-      sku: "SH-003",
-      status: "out-of-stock",
-    },
-    {
-      id: "4",
-      name: "Styling Gel",
-      category: "Styling",
-      price: 18.99,
-      stock: 78,
-      sku: "SG-004",
-      status: "in-stock",
-      discount: 10,
-    },
-    {
-      id: "5",
-      name: "Hair Dryer Pro",
-      category: "Equipment",
-      price: 299.99,
-      stock: 12,
-      sku: "HD-005",
-      status: "in-stock",
-    },
-  ]);
-
+  const [products, setProducts] = useState<Product[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [formData, setFormData] = useState<Partial<Product>>({});
+
+  useEffect(() => {
+    const unsubscribe = productsService.subscribeToProducts(setProducts);
+    return () => unsubscribe();
+  }, []);
 
   const categories = ["Hair Care", "Tools", "Styling", "Equipment", "Accessories"];
 
@@ -182,21 +129,16 @@ export function Products() {
 
   const handleDelete = (id: string) => {
     if (confirm("Are you sure you want to delete this product?")) {
-      setProducts(products.filter((p) => p.id !== id));
+      productsService.deleteProduct(id);
     }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (editingProduct) {
-      setProducts(
-        products.map((p) =>
-          p.id === editingProduct.id ? { ...p, ...formData } as Product : p
-        )
-      );
+    if (editingProduct && editingProduct.id) {
+      productsService.updateProduct(editingProduct.id, formData);
     } else {
-      const newProduct: Product = {
-        id: Date.now().toString(),
+      const newProduct: Omit<Product, "id"> = {
         name: formData.name || "",
         category: formData.category || "",
         price: formData.price || 0,
@@ -205,7 +147,7 @@ export function Products() {
         status: (formData.stock || 0) === 0 ? "out-of-stock" : (formData.stock || 0) < 10 ? "low-stock" : "in-stock",
         discount: formData.discount,
       };
-      setProducts([...products, newProduct]);
+      productsService.addProduct(newProduct);
     }
     setIsModalOpen(false);
     setEditingProduct(null);

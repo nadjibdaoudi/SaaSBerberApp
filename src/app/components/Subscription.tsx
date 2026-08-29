@@ -1,0 +1,260 @@
+import { useSubscription } from "../../hooks/useSubscription";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import { Sparkles, Zap, Star, Check, AlertCircle, Clock, CalendarDays } from "lucide-react";
+
+export function Subscription() {
+  const { plan, status, start_date, end_date, days_remaining, is_active, is_trial, is_expired, loading } = useSubscription();
+
+  const availablePlans = [
+    {
+      name: "Free Trial",
+      price: "0",
+      period: "7 Days",
+      description: "Perfect to get started",
+      features: [
+        "Full Feature Access",
+        "Unlimited Appointments",
+        "Staff Management",
+        "Basic Reports"
+      ],
+      cta: "Current Plan",
+      popular: false,
+      icon: Sparkles,
+      gradient: "from-emerald-500/10 to-teal-500/10",
+      buttonVariant: "outline" as const,
+      isCurrent: plan === "trial",
+    },
+    {
+      name: "6-Month Plan",
+      price: "99",
+      period: "per 6 months",
+      description: "Best for growing shops",
+      features: [
+        "Everything in Free Trial",
+        "Advanced Inventory Management",
+        "Staff Performance Tracking",
+        "SMS Notifications"
+      ],
+      cta: "Upgrade Plan",
+      popular: false,
+      icon: Zap,
+      gradient: "from-emerald-600/10 to-green-600/10",
+      buttonVariant: "default" as const,
+      isCurrent: plan === "six_months",
+    },
+    {
+      name: "Annual Plan",
+      price: "189",
+      period: "per year",
+      description: "Maximum value & features",
+      features: [
+        "Everything in 6-Month Plan",
+        "Advanced Analytics Dashboard",
+        "Multi-Branch Support",
+        "Save $99 per year"
+      ],
+      cta: "Upgrade Plan",
+      popular: true,
+      icon: Star,
+      gradient: "from-emerald-500 to-teal-500",
+      buttonVariant: "default" as const,
+      isCurrent: plan === "yearly",
+    }
+  ];
+
+  const formatDate = (dateString: string | null) => {
+    if (!dateString) return "N/A";
+    return new Date(dateString).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric"
+    });
+  };
+
+  const getStatusBadge = () => {
+    if (is_trial && !is_expired) {
+      return <Badge className="bg-blue-500 hover:bg-blue-600">Free Trial Active</Badge>;
+    }
+    if (is_active && !is_expired) {
+      return <Badge className="bg-emerald-500 hover:bg-emerald-600">Active</Badge>;
+    }
+    if (is_expired) {
+      return <Badge variant="destructive">Expired</Badge>;
+    }
+    return <Badge variant="secondary">Unknown</Badge>;
+  };
+
+  const getPlanName = () => {
+    if (plan === "trial") return "7-Day Free Trial";
+    if (plan === "six_months") return "6 Months";
+    if (plan === "yearly") return "1 Year";
+    return "None";
+  };
+
+  return (
+    <div className="space-y-6 max-w-5xl mx-auto pb-12">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">Subscription & Billing</h1>
+        <p className="text-muted-foreground mt-1">
+          Manage your plan and billing details for your shop.
+        </p>
+      </div>
+
+      {loading ? (
+        <Card className="animate-pulse">
+          <CardHeader>
+            <div className="h-6 w-1/4 bg-muted rounded mb-2"></div>
+            <div className="h-4 w-1/3 bg-muted rounded"></div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="h-4 w-full bg-muted rounded"></div>
+            <div className="h-4 w-full bg-muted rounded"></div>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          <Card className={`border-l-4 ${is_expired ? 'border-l-red-500' : is_trial ? 'border-l-blue-500' : 'border-l-emerald-500'}`}>
+            <CardHeader className="pb-4 border-b">
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-xl flex items-center gap-2">
+                    Current Plan: {getPlanName()}
+                  </CardTitle>
+                  <CardDescription className="mt-1">
+                    Your subscription overview and status.
+                  </CardDescription>
+                </div>
+                <div>{getStatusBadge()}</div>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-6">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium text-muted-foreground">Status</p>
+                  <p className="font-semibold capitalize">{status}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-medium text-muted-foreground">Start Date</p>
+                  <p className="font-semibold flex items-center gap-1.5">
+                    <CalendarDays className="w-4 h-4 text-muted-foreground" />
+                    {formatDate(start_date)}
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-medium text-muted-foreground">End Date</p>
+                  <p className="font-semibold flex items-center gap-1.5">
+                    <CalendarDays className="w-4 h-4 text-muted-foreground" />
+                    {formatDate(end_date)}
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-medium text-muted-foreground">Days Remaining</p>
+                  <p className="font-semibold flex items-center gap-1.5">
+                    <Clock className="w-4 h-4 text-muted-foreground" />
+                    {days_remaining} {days_remaining === 1 ? 'day' : 'days'}
+                  </p>
+                </div>
+              </div>
+
+              {is_expired && (
+                <div className="mt-6 flex items-center gap-3 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400">
+                  <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                  <div className="text-sm font-medium">
+                    Your subscription has expired. Please upgrade your plan to continue using the platform.
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <div className="mt-8">
+            <h2 className="text-xl font-bold mb-6">Available Plans</h2>
+            <div className="grid md:grid-cols-3 gap-6">
+              {availablePlans.map((availablePlan, index) => {
+                const Icon = availablePlan.icon;
+                const isCurrent = availablePlan.isCurrent;
+                
+                return (
+                  <Card
+                    key={index}
+                    className={`relative overflow-hidden transition-all duration-300 ${
+                      availablePlan.popular
+                        ? "border-emerald-500/50 shadow-lg shadow-emerald-500/10"
+                        : "hover:border-emerald-500/30"
+                    } ${isCurrent ? "ring-2 ring-primary ring-offset-2" : ""}`}
+                  >
+                    {availablePlan.popular && (
+                      <div className="absolute top-0 right-0 left-0">
+                        <div className="bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-[10px] font-bold py-1 px-4 text-center tracking-wider">
+                          <Star className="w-3 h-3 inline mr-1 fill-current" />
+                          MOST POPULAR
+                        </div>
+                      </div>
+                    )}
+                    <CardHeader className={availablePlan.popular ? "pt-10" : "pt-6"}>
+                      <div
+                        className={`w-12 h-12 rounded-xl bg-gradient-to-br ${availablePlan.gradient} flex items-center justify-center mb-4`}
+                      >
+                        <Icon
+                          className={`w-6 h-6 ${
+                            availablePlan.popular ? "text-emerald-400" : "text-emerald-600"
+                          }`}
+                        />
+                      </div>
+                      <h3 className="text-xl font-bold mb-1">{availablePlan.name}</h3>
+                      <p className="text-muted-foreground text-sm mb-4">{availablePlan.description}</p>
+                      <div className="mb-6">
+                        <div className="flex items-baseline gap-1">
+                          <span className="text-4xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
+                            ${availablePlan.price}
+                          </span>
+                          <span className="text-muted-foreground text-sm">
+                            {availablePlan.period}
+                          </span>
+                        </div>
+                      </div>
+                      <Button
+                        variant={isCurrent ? "outline" : availablePlan.buttonVariant}
+                        className={`w-full ${
+                          availablePlan.popular && !isCurrent
+                            ? "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700"
+                            : ""
+                        }`}
+                        disabled={isCurrent}
+                        onClick={() => {
+                          if (!isCurrent) {
+                            alert("Payment integration coming soon");
+                          }
+                        }}
+                      >
+                        {isCurrent ? "Current Plan" : availablePlan.cta}
+                      </Button>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      {availablePlan.features.map((feature, idx) => (
+                        <div key={idx} className="flex items-start gap-3">
+                          <div
+                            className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 ${
+                              availablePlan.popular
+                                ? "bg-emerald-500/20 text-emerald-500"
+                                : "bg-emerald-500/10 text-emerald-600"
+                            }`}
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </div>
+                          <span className="text-sm text-foreground/80">{feature}</span>
+                        </div>
+                      ))}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
