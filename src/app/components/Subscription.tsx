@@ -1,11 +1,90 @@
+import { useEffect, useState } from "react";
 import { useSubscription } from "../../hooks/useSubscription";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
-import { Sparkles, Zap, Star, Check, AlertCircle, Clock, CalendarDays } from "lucide-react";
+import { Modal } from "./ui/modal";
+import { Sparkles, Zap, Star, Check, AlertCircle, Clock, CalendarDays, Send, XCircle, Loader2 } from "lucide-react";
+import {
+  subscriptionsService,
+  type RequestedPlan,
+  type SubscriptionRequest,
+} from "../../services/supabase/subscriptions.service";
+import { useShopContext } from "../../contexts/ShopContext";
+import { useToast } from "../../hooks/useToast";
+import { ToastContainer } from "../../components/ToastContainer";
+
+const planLabel = (plan: RequestedPlan) =>
+  plan === "six_months" ? "6-Month Plan" : "Annual Plan";
+
+const planPrice = (plan: RequestedPlan) => (plan === "six_months" ? "$99" : "$189");
 
 export function Subscription() {
   const { plan, status, start_date, end_date, days_remaining, is_active, is_trial, is_expired, loading } = useSubscription();
+  const { shop } = useShopContext();
+  const { toasts, showToast, removeToast } = useToast();
+  const [pendingRequest, setPendingRequest] = useState<SubscriptionRequest | null>(null);
+  const [requestedPlan, setRequestedPlan] = useState<RequestedPlan | null>(null);
+  const [requesting, setRequesting] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+
+  useEffect(() => {
+    if (!shop?.id) {
+      setPendingRequest(null);
+      return;
+    }
+
+    let active = true;
+    subscriptionsService
+      .getPendingRequest(shop.id)
+      .then((request) => {
+        if (active) setPendingRequest(request);
+      })
+      .catch((error: any) => {
+        console.error("Failed to load plan request:", error);
+        if (active) showToast(error.message || "Could not load your plan request", "error");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [shop?.id, showToast]);
+
+  const handleRequestPlan = async () => {
+    if (!requestedPlan || requesting) return;
+
+    try {
+      setRequesting(true);
+      await subscriptionsService.requestPlan(requestedPlan);
+      if (shop?.id) {
+        const request = await subscriptionsService.getPendingRequest(shop.id);
+        setPendingRequest(request);
+      }
+      setRequestedPlan(null);
+      showToast("Request sent. We will contact you to complete the payment.", "success");
+    } catch (error: any) {
+      console.error("Failed to request plan:", error);
+      showToast(error.message || "Could not send the plan request", "error");
+    } finally {
+      setRequesting(false);
+    }
+  };
+
+  const handleCancelRequest = async () => {
+    if (!pendingRequest || cancelling) return;
+
+    try {
+      setCancelling(true);
+      await subscriptionsService.cancelRequest(pendingRequest.id);
+      setPendingRequest(null);
+      showToast("Plan request cancelled", "success");
+    } catch (error: any) {
+      console.error("Failed to cancel plan request:", error);
+      showToast(error.message || "Could not cancel the plan request", "error");
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   const availablePlans = [
     {
@@ -53,7 +132,7 @@ export function Subscription() {
         "Everything in 6-Month Plan",
         "Advanced Analytics Dashboard",
         "Multi-Branch Support",
-        "Save $99 per year"
+        "Save $9 per year"
       ],
       cta: "Upgrade Plan",
       popular: true,
@@ -166,6 +245,36 @@ export function Subscription() {
                   </div>
                 </div>
               )}
+
+              {pendingRequest && (
+                <div className="mt-6 flex flex-col gap-3 p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-3">
+                    <Clock className="w-5 h-5 flex-shrink-0" />
+                    <div className="text-sm">
+                      <p className="font-semibold">
+                        {planLabel(pendingRequest.requested_plan)} requested
+                      </p>
+                      <p className="text-amber-700/80 dark:text-amber-400/80">
+                        Sent {new Date(pendingRequest.created_at).toLocaleDateString()}. Your
+                        current plan stays in place until the payment is confirmed.
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleCancelRequest()}
+                    disabled={cancelling}
+                  >
+                    {cancelling ? (
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    ) : (
+                      <XCircle className="w-4 h-4 mr-2" />
+                    )}
+                    Cancel Request
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -222,14 +331,27 @@ export function Subscription() {
                             ? "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700"
                             : ""
                         }`}
-                        disabled={isCurrent}
+                        disabled={
+                          isCurrent ||
+                          availablePlan.price === "0" ||
+                          !!pendingRequest ||
+                          requesting
+                        }
                         onClick={() => {
-                          if (!isCurrent) {
-                            alert("Payment integration coming soon");
+                          if (!isCurrent && availablePlan.price !== "0") {
+                            setRequestedPlan(
+                              availablePlan.name === "6-Month Plan" ? "six_months" : "yearly"
+                            );
                           }
                         }}
                       >
-                        {isCurrent ? "Current Plan" : availablePlan.cta}
+                        {isCurrent
+                          ? "Current Plan"
+                          : availablePlan.price === "0"
+                            ? "Trial Unavailable"
+                            : pendingRequest
+                              ? "Request Pending"
+                              : availablePlan.cta}
                       </Button>
                     </CardHeader>
                     <CardContent className="space-y-3">
@@ -255,6 +377,60 @@ export function Subscription() {
           </div>
         </>
       )}
+
+      <Modal
+        isOpen={!!requestedPlan}
+        onClose={() => {
+          if (!requesting) setRequestedPlan(null);
+        }}
+        title="Request a plan"
+        description="Payment is arranged with our team before the plan is activated."
+        footer={
+          <>
+            <Button
+              variant="outline"
+              onClick={() => setRequestedPlan(null)}
+              disabled={requesting}
+            >
+              Cancel
+            </Button>
+            <Button onClick={() => void handleRequestPlan()} disabled={requesting}>
+              {requesting ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Send className="w-4 h-4 mr-2" />
+              )}
+              Send Request
+            </Button>
+          </>
+        }
+      >
+        {requestedPlan && (
+          <div className="space-y-4">
+            <div className="rounded-xl border p-4">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold">{planLabel(requestedPlan)}</span>
+                <span className="font-bold">{planPrice(requestedPlan)}</span>
+              </div>
+              <p className="text-sm text-muted-foreground mt-1">
+                {requestedPlan === "six_months"
+                  ? "6 months of access, starting after payment."
+                  : "12 months of access, starting after payment."}
+              </p>
+            </div>
+            <ol className="list-decimal list-inside space-y-2 text-sm text-muted-foreground">
+              <li>Send the request from here.</li>
+              <li>We contact you to arrange the payment.</li>
+              <li>The plan starts as soon as the payment is confirmed.</li>
+            </ol>
+            <p className="text-xs text-muted-foreground">
+              Your current plan is not changed by sending a request.
+            </p>
+          </div>
+        )}
+      </Modal>
+
+      <ToastContainer toasts={toasts} onRemove={removeToast} />
     </div>
   );
 }

@@ -64,7 +64,7 @@ export function Pricing({ onNavigate }: PricingProps) {
         "White Label Options",
         "Custom Integrations",
         "Dedicated Account Manager",
-        "Save $99 per year"
+        "Save $9 per year"
       ],
       cta: "Choose Plan",
       popular: true,

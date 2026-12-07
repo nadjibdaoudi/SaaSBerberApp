@@ -1,7 +1,19 @@
 import { supabase } from "../../lib/supabase";
+import { dbError } from "./_shared";
 
 export type PlanType = "trial" | "six_months" | "yearly";
 export type StatusType = "trialing" | "active" | "expired" | "cancelled" | "none";
+export type RequestedPlan = "six_months" | "yearly";
+
+export interface SubscriptionRequest {
+  id: string;
+  shop_id: string;
+  requested_plan: RequestedPlan;
+  status: "pending" | "approved" | "rejected" | "cancelled";
+  note: string | null;
+  created_at: string;
+  resolved_at: string | null;
+}
 
 export interface Subscription {
   id: string;
@@ -116,5 +128,45 @@ export const subscriptionsService = {
       console.error("Unexpected error in getCurrentSubscription:", err);
       return subscriptionsService.getSubscriptionInfo(null);
     }
+  },
+
+  /**
+   * Returns the owner's open upgrade request, if any.
+   */
+  getPendingRequest: async (shopId: string): Promise<SubscriptionRequest | null> => {
+    const { data, error } = await supabase
+      .from("subscription_requests")
+      .select("*")
+      .eq("shop_id", shopId)
+      .eq("status", "pending")
+      .maybeSingle();
+
+    if (error) throw dbError(error, "Could not load the plan request");
+    return (data as SubscriptionRequest) ?? null;
+  },
+
+  /**
+   * Asks the operator to activate a paid plan. Payment happens outside the app,
+   * so no subscription is granted here.
+   */
+  requestPlan: async (plan: RequestedPlan): Promise<string> => {
+    const { data, error } = await supabase.rpc("request_subscription_plan", {
+      p_plan: plan,
+    });
+
+    if (error) throw dbError(error, "Could not send the plan request");
+    return data as string;
+  },
+
+  /**
+   * Cancels an open request before it has been processed.
+   */
+  cancelRequest: async (requestId: string): Promise<void> => {
+    const { error } = await supabase
+      .from("subscription_requests")
+      .delete()
+      .eq("id", requestId);
+
+    if (error) throw dbError(error, "Could not cancel the plan request");
   },
 };

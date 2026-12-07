@@ -56,3 +56,7 @@ Every business table is scoped by `shop_id`. RLS only exposes rows belonging to 
 ## Point of Sale
 
 Checkout is handled by the `create_sale` Postgres function. Prices come from the catalog, product stock is decremented with an oversell guard, VAT is calculated server-side and client statistics are updated in the same transaction. Sales, dashboard charts and reports read from the `sales` / `sale_items` tables, so there is no mock financial data in the UI.
+
+## Subscriptions
+
+New shops get a 7-day trial automatically. Owners cannot edit their own subscription rows: the billing screen sends a plan request, and staff activate it with `activate_subscription_request` after the payment is confirmed.

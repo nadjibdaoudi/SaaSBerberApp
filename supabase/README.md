@@ -12,6 +12,8 @@ Apply in this order:
 | `20261207000600_fix_shop_slug.sql` | Fixes slug generation casing (`Smoke Test` → `smoke-test`) |
 | `20261207000700_sales.sql` | Sales, sale items and the atomic `create_sale` checkout |
 | `20261207000800_appointment_counters.sql` | Syncs client/employee appointment counters and verifies `create_sale` |
+| `20261207000900_sales_write_lockdown.sql` | Makes sales read-only for owners; checkout only through `create_sale` |
+| `20261207001000_subscription_requests.sql` | Owner-plan requests, locked subscriptions and staff activation RPC |
 
 ## Safety
 
