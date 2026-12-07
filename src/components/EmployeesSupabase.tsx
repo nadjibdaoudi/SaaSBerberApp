@@ -379,7 +379,7 @@ export function EmployeesSupabase() {
                     : new Date().toISOString().split("T")[0]
                 }
                 onChange={(e) =>
-                  setFormData({ ...formData, hireDate: new Date(e.target.value) })
+                  setFormData({ ...formData, hireDate: new Date(`${e.target.value}T00:00:00`) })
                 }
                 disabled={submitting}
               />

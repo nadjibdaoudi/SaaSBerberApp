@@ -52,3 +52,7 @@ New email accounts must confirm their address before signing in unless email con
 ## Multi-tenancy
 
 Every business table is scoped by `shop_id`. RLS only exposes rows belonging to the signed-in owner's shop, and writes use composite foreign keys so cross-shop references are rejected by Postgres. See `src/services/supabase/README.md` for client-side conventions.
+
+## Point of Sale
+
+Checkout is handled by the `create_sale` Postgres function. Prices come from the catalog, product stock is decremented with an oversell guard, VAT is calculated server-side and client statistics are updated in the same transaction. Sales, dashboard charts and reports read from the `sales` / `sale_items` tables, so there is no mock financial data in the UI.

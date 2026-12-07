@@ -247,7 +247,7 @@ export function AppointmentsSupabase() {
         time: formData.time || "09:00",
         duration: selectedService?.duration || formData.duration || 60,
         price: selectedService?.price || formData.price || 0,
-        status: "pending",
+        status: editingAppointment?.status || "pending",
         notes: formData.notes || "",
       };
 
@@ -499,7 +499,7 @@ export function AppointmentsSupabase() {
                     : ""
                 }
                 onChange={(e) =>
-                  setFormData({ ...formData, date: new Date(e.target.value) })
+                  setFormData({ ...formData, date: new Date(`${e.target.value}T00:00:00`) })
                 }
                 required
                 disabled={submitting}

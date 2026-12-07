@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useShop } from "../../hooks/useShop";
+import { useShopContext } from "../../contexts/ShopContext";
 import { useProfile } from "../../hooks/useProfile";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
 import { Button } from "./ui/button";
@@ -29,7 +29,7 @@ interface ShopSetupProps {
 
 export function ShopSetup({ onCompleted }: ShopSetupProps) {
   const { profile, updateProfile } = useProfile();
-  const { createShop, saving: shopSaving, error: shopError } = useShop();
+  const { createShop, saving: shopSaving, error: shopError } = useShopContext();
 
   // Form State
   const [yourName, setYourName] = useState("");

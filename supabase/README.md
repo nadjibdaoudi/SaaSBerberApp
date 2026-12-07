@@ -10,6 +10,8 @@ Apply in this order:
 | `20261207000400_subscriptions.sql` | Subscriptions, one live plan per shop, 7-day trial trigger |
 | `20261207000500_realtime.sql` | Adds tables to `supabase_realtime` and sets `REPLICA IDENTITY FULL` |
 | `20261207000600_fix_shop_slug.sql` | Fixes slug generation casing (`Smoke Test` → `smoke-test`) |
+| `20261207000700_sales.sql` | Sales, sale items and the atomic `create_sale` checkout |
+| `20261207000800_appointment_counters.sql` | Syncs client/employee appointment counters and verifies `create_sale` |
 
 ## Safety
 

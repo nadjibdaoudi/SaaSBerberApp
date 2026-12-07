@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useProfile } from "../../hooks/useProfile";
-import { useShop } from "../../hooks/useShop";
+import { useShopContext } from "../../contexts/ShopContext";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -36,7 +36,7 @@ interface SettingsProps {
 
 export function Settings({ onNavigate }: SettingsProps) {
   const { profile, loading: profileLoading, updating: profileUpdating, error: profileError, updateProfile, fetchProfile } = useProfile();
-  const { shop, loading: shopLoading, saving: shopSaving, error: shopError, updateShop, fetchShop } = useShop();
+  const { shop, loading: shopLoading, saving: shopSaving, error: shopError, updateShop, fetchShop } = useShopContext();
 
   // Profile Form State
   const [fullName, setFullName] = useState("");

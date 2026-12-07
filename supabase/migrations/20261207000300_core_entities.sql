@@ -163,7 +163,8 @@ create table if not exists public.products (
   status text not null default 'in-stock' check (status in ('in-stock', 'low-stock', 'out-of-stock')),
   discount numeric(5, 2) check (discount is null or (discount >= 0 and discount <= 100)),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  constraint products_id_shop_key unique (id, shop_id)
 );
 
 create index if not exists products_shop_id_idx on public.products (shop_id);

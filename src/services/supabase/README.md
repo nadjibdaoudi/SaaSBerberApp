@@ -21,4 +21,4 @@ Or apply each file through the Supabase MCP `apply_migration` tool / SQL editor,
 - Every tenant table has `shop_id`, defaults to `public.current_shop_id()`, and is protected by RLS through `public.owns_shop(shop_id)`.
 - Realtime channels are unique per table/shop/subscription; never reuse `custom-all-channel`.
 - Reads and writes are explicitly filtered by `shop_id` in addition to RLS.
-- Keep aggregate updates atomic in Postgres functions (for example `increment_client_stats`).
+- Keep aggregate updates atomic in Postgres functions (for example `create_sale`, which prices items, decrements stock and updates client totals in one transaction).

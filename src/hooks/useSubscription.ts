@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
 import { subscriptionsService, SubscriptionInfo } from "../services/supabase/subscriptions.service";
-import { useShop } from "./useShop";
+import { useShopContext } from "../contexts/ShopContext";
 
 export function useSubscription() {
-  const { shop } = useShop();
+  const { shop } = useShopContext();
   const [subscriptionInfo, setSubscriptionInfo] = useState<SubscriptionInfo>(
     subscriptionsService.getSubscriptionInfo(null)
   );

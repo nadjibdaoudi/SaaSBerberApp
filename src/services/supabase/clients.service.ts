@@ -1,5 +1,4 @@
-import { supabase } from "../../lib/supabase";
-import { createShopCrudService, dbError, parseDate, toDateOnly, type DbRow } from "./_shared";
+import { createShopCrudService, parseDate, toDateOnly, type DbRow } from "./_shared";
 
 export interface Client {
   id?: string;
@@ -65,15 +64,4 @@ export const clientsService = {
   updateClient: crud.update,
   deleteClient: crud.remove,
   subscribeToClients: crud.subscribe,
-
-  /**
-   * Atomically records a completed sale for a client.
-   */
-  updateClientStats: async (clientId: string, amount: number): Promise<void> => {
-    const { error } = await supabase.rpc("increment_client_stats", {
-      p_client_id: clientId,
-      p_amount: amount,
-    });
-    if (error) throw dbError(error, "Could not update client statistics");
-  },
 };

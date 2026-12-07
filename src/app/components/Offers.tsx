@@ -10,18 +10,35 @@ import { offersService, Offer } from "../../services/supabase/offers.service";
 import { Modal } from "./ui/modal";
 import { Switch } from "./ui/switch";
 import { Label } from "./ui/label";
+import { useToast } from "../../hooks/useToast";
+import { ToastContainer } from "../../components/ToastContainer";
+import { useShopContext } from "../../contexts/ShopContext";
 
 export function Offers() {
+  const { shop } = useShopContext();
   const [offers, setOffers] = useState<Offer[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingOffer, setEditingOffer] = useState<Offer | null>(null);
   const [formData, setFormData] = useState<Partial<Offer>>({});
+  const [saving, setSaving] = useState(false);
+  const { toasts, showToast, removeToast } = useToast();
+
+  const currency = shop?.currency || "DZD";
+  const formatMoney = (value: number) =>
+    new Intl.NumberFormat("en-DZ", { style: "currency", currency }).format(value);
 
   useEffect(() => {
-    const unsubscribe = offersService.subscribeToOffers(setOffers);
+    const unsubscribe = offersService.subscribeToOffers((data, error) => {
+      if (error) {
+        console.error("Failed to load offers:", error);
+        showToast(error.message, "error");
+        return;
+      }
+      setOffers(data);
+    });
     return () => unsubscribe();
-  }, []);
+  }, [showToast]);
 
   const filteredOffers = useMemo(() => {
     return offers.filter(o => 
@@ -32,35 +49,79 @@ export function Offers() {
 
   const activeOffersCount = offers.filter(o => o.active).length;
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (editingOffer && editingOffer.id) {
-      offersService.updateOffer(editingOffer.id, formData);
-    } else {
-      offersService.addOffer({
-        name: formData.name || "",
-        description: formData.description || "",
-        type: formData.type || "discount",
-        value: formData.value || 0,
-        valueType: formData.valueType || "percentage",
-        startDate: formData.startDate || new Date(),
-        endDate: formData.endDate,
-        active: formData.active ?? true,
-      });
+    if (saving) return;
+
+    const name = formData.name?.trim();
+    if (!name) {
+      showToast("Offer name is required", "warning");
+      return;
     }
-    setIsModalOpen(false);
-    setEditingOffer(null);
-    setFormData({});
+    if ((formData.value ?? 0) < 0) {
+      showToast("Offer value cannot be negative", "warning");
+      return;
+    }
+    if (formData.valueType === "percentage" && (formData.value ?? 0) > 100) {
+      showToast("A percentage offer cannot exceed 100%", "warning");
+      return;
+    }
+    if (formData.endDate && formData.startDate && formData.endDate < formData.startDate) {
+      showToast("The end date must be after the start date", "warning");
+      return;
+    }
+
+    const payload: Partial<Offer> = {
+      name,
+      description: formData.description?.trim() || "",
+      type: formData.type || "discount",
+      value: formData.value ?? 0,
+      valueType: formData.valueType || "percentage",
+      startDate: formData.startDate || new Date(),
+      endDate: formData.endDate,
+      active: formData.active ?? true,
+    };
+
+    try {
+      setSaving(true);
+      if (editingOffer && editingOffer.id) {
+        await offersService.updateOffer(editingOffer.id, payload);
+        showToast("Offer updated successfully", "success");
+      } else {
+        await offersService.addOffer(payload as Omit<Offer, "id">);
+        showToast("Offer created successfully", "success");
+      }
+      setIsModalOpen(false);
+      setEditingOffer(null);
+      setFormData({});
+    } catch (error: any) {
+      console.error("Failed to save offer:", error);
+      showToast(error.message || "Failed to save offer", "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleDelete = (id: string) => {
-    if (confirm("Are you sure you want to delete this offer?")) {
-      offersService.deleteOffer(id);
+  const handleDelete = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this offer?")) return;
+
+    try {
+      await offersService.deleteOffer(id);
+      showToast("Offer deleted successfully", "success");
+    } catch (error: any) {
+      console.error("Failed to delete offer:", error);
+      showToast(error.message || "Failed to delete offer", "error");
     }
   };
 
-  const toggleActive = (id: string, current: boolean) => {
-    offersService.updateOffer(id, { active: !current });
+  const toggleActive = async (id: string, current: boolean) => {
+    try {
+      await offersService.updateOffer(id, { active: !current });
+      showToast(!current ? "Offer activated" : "Offer paused", "success");
+    } catch (error: any) {
+      console.error("Failed to toggle offer:", error);
+      showToast(error.message || "Failed to update offer", "error");
+    }
   };
 
   const columns: Column<Offer>[] = [
@@ -91,7 +152,7 @@ export function Offers() {
       key: "value",
       render: (item) => (
         <div className="font-semibold">
-          {item.valueType === 'percentage' ? `${item.value}%` : `$${item.value.toFixed(2)}`}
+          {item.valueType === 'percentage' ? `${item.value}%` : formatMoney(item.value)}
         </div>
       ),
     },
@@ -148,7 +209,7 @@ export function Offers() {
         </div>
         <Button onClick={() => {
           setEditingOffer(null);
-          setFormData({ active: true, type: 'discount', valueType: 'percentage' });
+          setFormData({ active: true, type: 'discount', valueType: 'percentage', startDate: new Date() });
           setIsModalOpen(true);
         }}>
           <Plus className="mr-2 h-4 w-4" /> Create Offer
@@ -242,7 +303,7 @@ export function Offers() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="percentage">Percentage (%)</SelectItem>
-                  <SelectItem value="fixed">Fixed Amount ($)</SelectItem>
+                  <SelectItem value="fixed">Fixed Amount ({currency})</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -260,16 +321,61 @@ export function Offers() {
             />
           </div>
 
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Start Date</label>
+              <Input
+                required
+                type="date"
+                value={formData.startDate ? formData.startDate.toISOString().slice(0, 10) : ""}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    startDate: new Date(`${e.target.value}T00:00:00`),
+                  })
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">End Date (Optional)</label>
+              <Input
+                type="date"
+                value={formData.endDate ? formData.endDate.toISOString().slice(0, 10) : ""}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    endDate: e.target.value
+                      ? new Date(`${e.target.value}T00:00:00`)
+                      : undefined,
+                  })
+                }
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div>
+              <p className="text-sm font-medium">Active</p>
+              <p className="text-xs text-muted-foreground">Only active offers are visible to clients.</p>
+            </div>
+            <Switch
+              checked={formData.active ?? true}
+              onCheckedChange={(checked) => setFormData({ ...formData, active: checked })}
+            />
+          </div>
+
           <div className="flex justify-end gap-2 mt-6">
             <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit">
-              {editingOffer ? "Save Changes" : "Create Offer"}
+            <Button type="submit" disabled={saving}>
+              {saving ? "Saving..." : editingOffer ? "Save Changes" : "Create Offer"}
             </Button>
           </div>
         </form>
       </Modal>
+
+      <ToastContainer toasts={toasts} onRemove={removeToast} />
     </div>
   );
 }

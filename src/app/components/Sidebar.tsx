@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { cn } from "./ui/utils";
 import { useProfile } from "../../hooks/useProfile";
-import { useShop } from "../../hooks/useShop";
+import { useShopContext } from "../../contexts/ShopContext";
 import {
   LayoutDashboard,
   Package,
@@ -31,7 +31,7 @@ interface SidebarProps {
 export function Sidebar({ currentPage, onPageChange }: SidebarProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const { profile } = useProfile();
-  const { shop } = useShop();
+  const { shop } = useShopContext();
 
   const shopTitle = shop?.name || "Barber Hub";
   const shopSubtitle = shop?.city ? `${shop.city}, ${shop.country || "Algeria"}` : "Salon Management";
