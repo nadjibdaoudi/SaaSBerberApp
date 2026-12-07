@@ -95,6 +95,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
           email: trimmedEmail,
           password,
           options: {
+            emailRedirectTo: window.location.origin,
             data: {
               full_name: fullName.trim() || trimmedEmail.split("@")[0],
             },
@@ -102,13 +103,15 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
         });
         if (error) throw error;
 
+        // When "Confirm email" is disabled in Supabase, a session is returned
+        // immediately and the auth listener in Layout switches to the dashboard.
         if (data.session) {
-          // The auth listener in Layout switches to the dashboard.
           return;
         }
 
+        // When "Confirm email" is enabled, the user must confirm before signing in.
         setEmailNotice(
-          "Account created. Check your inbox to confirm your email, then sign in."
+          "Account created. Check your inbox for a confirmation link, then sign in."
         );
         setPassword("");
         setMode("signin");
