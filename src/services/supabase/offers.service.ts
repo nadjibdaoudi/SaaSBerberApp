@@ -1,10 +1,12 @@
-import { supabase } from '../../lib/supabase';
+import type { DbRow } from "./_shared";
+import { createShopCrudService, parseDate, toDateOnly } from "./_shared";
+
 export interface Offer {
   id?: string;
   name: string;
   description: string;
   type: "discount" | "package" | "loyalty";
-  value: number; // percentage or fixed amount
+  value: number;
   valueType: "percentage" | "fixed";
   startDate: Date;
   endDate?: Date;
@@ -13,75 +15,48 @@ export interface Offer {
   updatedAt?: Date;
 }
 
-let offers: Offer[] = [
-  { 
-    id: "1", 
-    name: "Summer Special", 
-    description: "Get 20% off on all hair coloring services", 
-    type: "discount", 
-    value: 20, 
-    valueType: "percentage",
-    startDate: new Date(),
-    endDate: new Date(new Date().setMonth(new Date().getMonth() + 1)),
-    active: true
-  },
-  { 
-    id: "2", 
-    name: "Father & Son Package", 
-    description: "Fixed discount when booking for 2", 
-    type: "package", 
-    value: 15, 
-    valueType: "fixed",
-    startDate: new Date(),
-    active: true
-  },
-];
+function mapOffer(row: DbRow): Offer {
+  return {
+    id: row.id,
+    name: row.name ?? "",
+    description: row.description ?? "",
+    type: row.type ?? "discount",
+    value: Number(row.value ?? 0),
+    valueType: row.value_type ?? "percentage",
+    startDate: parseDate(row.start_date) ?? new Date(),
+    endDate: parseDate(row.end_date),
+    active: row.active ?? true,
+    createdAt: parseDate(row.created_at),
+    updatedAt: parseDate(row.updated_at),
+  };
+}
 
-let nextId = 3;
-const listeners: Set<(offers: Offer[]) => void> = new Set();
+function offerToDb(input: Partial<Offer>): DbRow {
+  const row: DbRow = {};
+  if (input.name !== undefined) row.name = input.name.trim();
+  if (input.description !== undefined) row.description = input.description.trim();
+  if (input.type !== undefined) row.type = input.type;
+  if (input.value !== undefined) row.value = input.value;
+  if (input.valueType !== undefined) row.value_type = input.valueType;
+  if (input.startDate !== undefined) row.start_date = toDateOnly(input.startDate);
+  if (input.endDate !== undefined) row.end_date = toDateOnly(input.endDate);
+  if (input.active !== undefined) row.active = input.active;
+  return row;
+}
 
-const notify = () => listeners.forEach((cb) => cb([...offers]));
+const crud = createShopCrudService<Offer>({
+  table: "offers",
+  label: "offers",
+  map: mapOffer,
+  toDb: offerToDb,
+  orders: [{ column: "start_date", ascending: false }],
+});
 
 export const offersService = {
-  subscribeToOffers: (callback: (data: any[]) => void) => {
-    supabase.from('offers').select('*').then(({ data, error }) => {
-      if (error) console.error('Error fetching offers:', error);
-      if (data) callback(data);
-    });
-    
-    const channel = supabase.channel('custom-all-channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'offers' }, (payload) => {
-        supabase.from('offers').select('*').then(({ data }) => {
-          if (data) callback(data);
-        });
-      })
-      .subscribe();
-      
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  },
-  getOfferss: async (): Promise<any[]> => {
-    const { data, error } = await supabase.from('offers').select('*');
-    if (error) throw error;
-    return data || [];
-  },
-  getOffers: async (id: string): Promise<any | null> => {
-    const { data, error } = await supabase.from('offers').select('*').eq('id', id).single();
-    if (error) throw error;
-    return data;
-  },
-  addOffers: async (item: any): Promise<string> => {
-    const { data, error } = await supabase.from('offers').insert([item]).select().single();
-    if (error) throw error;
-    return data.id;
-  },
-  updateOffers: async (id: string, item: any): Promise<void> => {
-    const { error } = await supabase.from('offers').update(item).eq('id', id);
-    if (error) throw error;
-  },
-  deleteOffers: async (id: string): Promise<void> => {
-    const { error } = await supabase.from('offers').delete().eq('id', id);
-    if (error) throw error;
-  },
+  getOffers: crud.list,
+  getOffer: crud.get,
+  addOffer: crud.add,
+  updateOffer: crud.update,
+  deleteOffer: crud.remove,
+  subscribeToOffers: crud.subscribe,
 };

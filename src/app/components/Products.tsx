@@ -8,17 +8,34 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Badge } from "./ui/badge";
 import { Plus, Edit, Trash2, Package, AlertCircle } from "lucide-react";
 import { Product, productsService } from "../../services/supabase/products.service";
+import { useToast } from "../../hooks/useToast";
+import { ToastContainer } from "../../components/ToastContainer";
+import { useShopContext } from "../../contexts/ShopContext";
 
 export function Products() {
+  const { shop } = useShopContext();
   const [products, setProducts] = useState<Product[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [formData, setFormData] = useState<Partial<Product>>({});
+  const [saving, setSaving] = useState(false);
+  const { toasts, showToast, removeToast } = useToast();
+
+  const currency = shop?.currency || "DZD";
+  const formatMoney = (value: number) =>
+    new Intl.NumberFormat("en-DZ", { style: "currency", currency }).format(value);
 
   useEffect(() => {
-    const unsubscribe = productsService.subscribeToProducts(setProducts);
+    const unsubscribe = productsService.subscribeToProducts((data, error) => {
+      if (error) {
+        console.error("Failed to load products:", error);
+        showToast(error.message, "error");
+        return;
+      }
+      setProducts(data);
+    });
     return () => unsubscribe();
-  }, []);
+  }, [showToast]);
 
   const categories = ["Hair Care", "Tools", "Styling", "Equipment", "Accessories"];
 
@@ -53,12 +70,12 @@ export function Products() {
       sortable: true,
       render: (product) => (
         <div>
-          <span className="font-medium">${product.price.toFixed(2)}</span>
-          {product.discount && (
+          <span className="font-medium">{formatMoney(product.price)}</span>
+          {product.discount ? (
             <Badge variant="default" className="ml-2 bg-green-500">
               -{product.discount}%
             </Badge>
-          )}
+          ) : null}
         </div>
       ),
     },
@@ -127,31 +144,62 @@ export function Products() {
     setIsModalOpen(true);
   };
 
-  const handleDelete = (id: string) => {
-    if (confirm("Are you sure you want to delete this product?")) {
-      productsService.deleteProduct(id);
+  const handleDelete = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this product?")) return;
+
+    try {
+      await productsService.deleteProduct(id);
+      showToast("Product deleted successfully", "success");
+    } catch (error: any) {
+      console.error("Failed to delete product:", error);
+      showToast(error.message || "Failed to delete product", "error");
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (editingProduct && editingProduct.id) {
-      productsService.updateProduct(editingProduct.id, formData);
-    } else {
-      const newProduct: Omit<Product, "id"> = {
-        name: formData.name || "",
-        category: formData.category || "",
-        price: formData.price || 0,
-        stock: formData.stock || 0,
-        sku: formData.sku || "",
-        status: (formData.stock || 0) === 0 ? "out-of-stock" : (formData.stock || 0) < 10 ? "low-stock" : "in-stock",
-        discount: formData.discount,
-      };
-      productsService.addProduct(newProduct);
+  const handleSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (saving) return;
+
+    const name = formData.name?.trim();
+    const sku = formData.sku?.trim();
+    if (!name || !sku) {
+      showToast("Product name and SKU are required", "warning");
+      return;
     }
-    setIsModalOpen(false);
-    setEditingProduct(null);
-    setFormData({});
+    if ((formData.price ?? 0) < 0 || (formData.stock ?? 0) < 0) {
+      showToast("Price and stock cannot be negative", "warning");
+      return;
+    }
+
+    const stock = Math.max(0, Math.floor(formData.stock ?? 0));
+    const status = stock === 0 ? "out-of-stock" : stock < 10 ? "low-stock" : "in-stock";
+    const payload: Partial<Product> = {
+      ...formData,
+      name,
+      sku,
+      stock,
+      status,
+      discount: formData.discount ? Math.min(100, Math.max(0, formData.discount)) : undefined,
+    };
+
+    try {
+      setSaving(true);
+      if (editingProduct && editingProduct.id) {
+        await productsService.updateProduct(editingProduct.id, payload);
+        showToast("Product updated successfully", "success");
+      } else {
+        await productsService.addProduct(payload as Omit<Product, "id">);
+        showToast("Product created successfully", "success");
+      }
+      setIsModalOpen(false);
+      setEditingProduct(null);
+      setFormData({});
+    } catch (error: any) {
+      console.error("Failed to save product:", error);
+      showToast(error.message || "Failed to save product", "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const openAddModal = () => {
@@ -191,8 +239,8 @@ export function Products() {
             <Button variant="outline" onClick={() => setIsModalOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleSubmit}>
-              {editingProduct ? "Update" : "Create"} Product
+            <Button onClick={() => void handleSubmit()} disabled={saving}>
+              {saving ? "Saving..." : editingProduct ? "Update Product" : "Create Product"}
             </Button>
           </>
         }
@@ -240,7 +288,7 @@ export function Products() {
 
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="price">Price ($)</Label>
+              <Label htmlFor="price">Price ({currency})</Label>
               <Input
                 id="price"
                 type="number"
@@ -278,6 +326,8 @@ export function Products() {
           </div>
         </form>
       </Modal>
+
+      <ToastContainer toasts={toasts} onRemove={removeToast} />
     </div>
   );
 }

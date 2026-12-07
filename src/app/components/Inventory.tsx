@@ -4,9 +4,11 @@ import { DataTable, Column } from "./ui/data-table";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
-import { Package, AlertTriangle, ArrowDownToLine, ArrowUpToLine, History } from "lucide-react";
+import { Package, AlertTriangle, ArrowDownToLine, ArrowUpToLine } from "lucide-react";
 import { productsService, Product } from "../../services/supabase/products.service";
 import { Modal } from "./ui/modal";
+import { useToast } from "../../hooks/useToast";
+import { ToastContainer } from "../../components/ToastContainer";
 
 export function Inventory() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -14,12 +16,20 @@ export function Inventory() {
   const [isAdjustModalOpen, setIsAdjustModalOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [adjustmentAmount, setAdjustmentAmount] = useState<number>(0);
-  const [adjustmentReason, setAdjustmentReason] = useState("");
+  const [saving, setSaving] = useState(false);
+  const { toasts, showToast, removeToast } = useToast();
 
   useEffect(() => {
-    const unsubscribe = productsService.subscribeToProducts(setProducts);
+    const unsubscribe = productsService.subscribeToProducts((data, error) => {
+      if (error) {
+        console.error("Failed to load inventory:", error);
+        showToast(error.message, "error");
+        return;
+      }
+      setProducts(data);
+    });
     return () => unsubscribe();
-  }, []);
+  }, [showToast]);
 
   const filteredProducts = useMemo(() => {
     return products.filter((p) =>
@@ -32,18 +42,31 @@ export function Inventory() {
   const lowStockCount = products.filter(p => p.stock > 0 && p.stock < 10).length;
   const outOfStockCount = products.filter(p => p.stock === 0).length;
 
-  const handleAdjustStock = () => {
-    if (selectedProduct && selectedProduct.id) {
-      const newStock = Math.max(0, selectedProduct.stock + adjustmentAmount);
-      const newStatus = newStock === 0 ? "out-of-stock" : newStock < 10 ? "low-stock" : "in-stock";
-      productsService.updateProduct(selectedProduct.id, {
+  const handleAdjustStock = async () => {
+    if (!selectedProduct?.id) return;
+    if (adjustmentAmount === 0) {
+      showToast("Enter a non-zero adjustment amount", "warning");
+      return;
+    }
+
+    const newStock = Math.max(0, selectedProduct.stock + adjustmentAmount);
+    const newStatus = newStock === 0 ? "out-of-stock" : newStock < 10 ? "low-stock" : "in-stock";
+
+    try {
+      setSaving(true);
+      await productsService.updateProduct(selectedProduct.id, {
         stock: newStock,
-        status: newStatus
+        status: newStatus,
       });
+      showToast(`Stock updated to ${newStock}`, "success");
       setIsAdjustModalOpen(false);
       setSelectedProduct(null);
       setAdjustmentAmount(0);
-      setAdjustmentReason("");
+    } catch (error: any) {
+      console.error("Failed to adjust stock:", error);
+      showToast(error.message || "Failed to adjust stock", "error");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -211,25 +234,18 @@ export function Inventory() {
             </p>
           </div>
 
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Reason for Adjustment</label>
-            <Input
-              placeholder="e.g. Restock, Damaged, Found missing item"
-              value={adjustmentReason}
-              onChange={(e) => setAdjustmentReason(e.target.value)}
-            />
-          </div>
-
           <div className="flex justify-end gap-2 mt-6">
-            <Button variant="outline" onClick={() => setIsAdjustModalOpen(false)}>
+            <Button variant="outline" onClick={() => setIsAdjustModalOpen(false)} disabled={saving}>
               Cancel
             </Button>
-            <Button onClick={handleAdjustStock}>
-              Confirm Adjustment
+            <Button onClick={() => void handleAdjustStock()} disabled={saving}>
+              {saving ? "Saving..." : "Confirm Adjustment"}
             </Button>
           </div>
         </div>
       </Modal>
+
+      <ToastContainer toasts={toasts} onRemove={removeToast} />
     </div>
   );
 }

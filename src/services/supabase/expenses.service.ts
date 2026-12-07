@@ -1,4 +1,6 @@
-import { supabase } from '../../lib/supabase';
+import type { DbRow } from "./_shared";
+import { createShopCrudService, parseDate, toDateOnly } from "./_shared";
+
 export interface Expense {
   id?: string;
   title: string;
@@ -10,57 +12,42 @@ export interface Expense {
   updatedAt?: Date;
 }
 
-let expenses: Expense[] = [
-  { id: "1", title: "Rent", category: "Facilities", amount: 1500, date: new Date(new Date().setDate(new Date().getDate() - 5)), description: "Monthly shop rent" },
-  { id: "2", title: "Electricity Bill", category: "Utilities", amount: 120, date: new Date(new Date().setDate(new Date().getDate() - 3)) },
-  { id: "3", title: "Shampoo & Conditioners Restock", category: "Supplies", amount: 450, date: new Date() },
-];
+function mapExpense(row: DbRow): Expense {
+  return {
+    id: row.id,
+    title: row.title ?? "",
+    category: row.category ?? "Other",
+    amount: Number(row.amount ?? 0),
+    date: parseDate(row.date) ?? new Date(),
+    description: row.description ?? undefined,
+    createdAt: parseDate(row.created_at),
+    updatedAt: parseDate(row.updated_at),
+  };
+}
 
-let nextId = 4;
-const listeners: Set<(expenses: Expense[]) => void> = new Set();
+function expenseToDb(input: Partial<Expense>): DbRow {
+  const row: DbRow = {};
+  if (input.title !== undefined) row.title = input.title.trim();
+  if (input.category !== undefined) row.category = input.category.trim();
+  if (input.amount !== undefined) row.amount = input.amount;
+  if (input.date !== undefined) row.date = toDateOnly(input.date);
+  if (input.description !== undefined) row.description = input.description.trim() || null;
+  return row;
+}
 
-const notify = () => listeners.forEach((cb) => cb([...expenses]));
+const crud = createShopCrudService<Expense>({
+  table: "expenses",
+  label: "expenses",
+  map: mapExpense,
+  toDb: expenseToDb,
+  orders: [{ column: "date", ascending: false }],
+});
 
 export const expensesService = {
-  subscribeToExpenses: (callback: (data: any[]) => void) => {
-    supabase.from('expenses').select('*').then(({ data, error }) => {
-      if (error) console.error('Error fetching expenses:', error);
-      if (data) callback(data);
-    });
-    
-    const channel = supabase.channel('custom-all-channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'expenses' }, (payload) => {
-        supabase.from('expenses').select('*').then(({ data }) => {
-          if (data) callback(data);
-        });
-      })
-      .subscribe();
-      
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  },
-  getExpensess: async (): Promise<any[]> => {
-    const { data, error } = await supabase.from('expenses').select('*');
-    if (error) throw error;
-    return data || [];
-  },
-  getExpenses: async (id: string): Promise<any | null> => {
-    const { data, error } = await supabase.from('expenses').select('*').eq('id', id).single();
-    if (error) throw error;
-    return data;
-  },
-  addExpenses: async (item: any): Promise<string> => {
-    const { data, error } = await supabase.from('expenses').insert([item]).select().single();
-    if (error) throw error;
-    return data.id;
-  },
-  updateExpenses: async (id: string, item: any): Promise<void> => {
-    const { error } = await supabase.from('expenses').update(item).eq('id', id);
-    if (error) throw error;
-  },
-  deleteExpenses: async (id: string): Promise<void> => {
-    const { error } = await supabase.from('expenses').delete().eq('id', id);
-    if (error) throw error;
-  },
+  getExpenses: crud.list,
+  getExpense: crud.get,
+  addExpense: crud.add,
+  updateExpense: crud.update,
+  deleteExpense: crud.remove,
+  subscribeToExpenses: crud.subscribe,
 };

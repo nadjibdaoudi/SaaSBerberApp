@@ -8,18 +8,35 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { DollarSign, Plus, Search, Calendar as CalendarIcon, TrendingDown, Edit, Trash2 } from "lucide-react";
 import { expensesService, Expense } from "../../services/supabase/expenses.service";
 import { Modal } from "./ui/modal";
+import { useToast } from "../../hooks/useToast";
+import { ToastContainer } from "../../components/ToastContainer";
+import { useShopContext } from "../../contexts/ShopContext";
 
 export function Expenses() {
+  const { shop } = useShopContext();
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [formData, setFormData] = useState<Partial<Expense>>({});
+  const [saving, setSaving] = useState(false);
+  const { toasts, showToast, removeToast } = useToast();
+
+  const currency = shop?.currency || "DZD";
+  const formatMoney = (value: number) =>
+    new Intl.NumberFormat("en-DZ", { style: "currency", currency }).format(value);
 
   useEffect(() => {
-    const unsubscribe = expensesService.subscribeToExpenses(setExpenses);
+    const unsubscribe = expensesService.subscribeToExpenses((data, error) => {
+      if (error) {
+        console.error("Failed to load expenses:", error);
+        showToast(error.message, "error");
+        return;
+      }
+      setExpenses(data);
+    });
     return () => unsubscribe();
-  }, []);
+  }, [showToast]);
 
   const filteredExpenses = useMemo(() => {
     return expenses.filter(e => 
@@ -32,27 +49,57 @@ export function Expenses() {
 
   const categories = ["Utilities", "Supplies", "Facilities", "Marketing", "Salaries", "Other"];
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (editingExpense && editingExpense.id) {
-      expensesService.updateExpense(editingExpense.id, formData);
-    } else {
-      expensesService.addExpense({
-        title: formData.title || "",
-        category: formData.category || "Other",
-        amount: formData.amount || 0,
-        date: formData.date || new Date(),
-        description: formData.description
-      });
+    if (saving) return;
+
+    const title = formData.title?.trim();
+    if (!title) {
+      showToast("Expense title is required", "warning");
+      return;
     }
-    setIsModalOpen(false);
-    setEditingExpense(null);
-    setFormData({});
+    if ((formData.amount ?? 0) <= 0) {
+      showToast("Amount must be greater than zero", "warning");
+      return;
+    }
+
+    const payload: Partial<Expense> = {
+      title,
+      category: formData.category?.trim() || "Other",
+      amount: formData.amount,
+      date: formData.date || new Date(),
+      description: formData.description?.trim() || undefined,
+    };
+
+    try {
+      setSaving(true);
+      if (editingExpense && editingExpense.id) {
+        await expensesService.updateExpense(editingExpense.id, payload);
+        showToast("Expense updated successfully", "success");
+      } else {
+        await expensesService.addExpense(payload as Omit<Expense, "id">);
+        showToast("Expense added successfully", "success");
+      }
+      setIsModalOpen(false);
+      setEditingExpense(null);
+      setFormData({});
+    } catch (error: any) {
+      console.error("Failed to save expense:", error);
+      showToast(error.message || "Failed to save expense", "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleDelete = (id: string) => {
-    if (confirm("Are you sure you want to delete this expense?")) {
-      expensesService.deleteExpense(id);
+  const handleDelete = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this expense?")) return;
+
+    try {
+      await expensesService.deleteExpense(id);
+      showToast("Expense deleted successfully", "success");
+    } catch (error: any) {
+      console.error("Failed to delete expense:", error);
+      showToast(error.message || "Failed to delete expense", "error");
     }
   };
 
@@ -80,7 +127,7 @@ export function Expenses() {
     {
       label: "Amount",
       key: "amount",
-      render: (item) => <div className="font-semibold">${item.amount.toFixed(2)}</div>,
+      render: (item) => <div className="font-semibold">{formatMoney(item.amount)}</div>,
     },
     {
       label: "Actions",
@@ -134,7 +181,7 @@ export function Expenses() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">${totalExpenses.toFixed(2)}</div>
+            <div className="text-2xl font-bold">{formatMoney(totalExpenses)}</div>
             <p className="text-xs text-muted-foreground mt-1">All time</p>
           </CardContent>
         </Card>
@@ -177,7 +224,7 @@ export function Expenses() {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium">Amount ($)</label>
+              <label className="text-sm font-medium">Amount ({currency})</label>
               <Input
                 required
                 type="number"
@@ -205,6 +252,17 @@ export function Expenses() {
             </div>
           </div>
           <div className="space-y-2">
+            <label className="text-sm font-medium">Date</label>
+            <Input
+              required
+              type="date"
+              value={formData.date ? formData.date.toISOString().slice(0, 10) : ""}
+              onChange={(e) =>
+                setFormData({ ...formData, date: new Date(`${e.target.value}T00:00:00`) })
+              }
+            />
+          </div>
+          <div className="space-y-2">
             <label className="text-sm font-medium">Description (Optional)</label>
             <Input
               value={formData.description || ""}
@@ -215,12 +273,14 @@ export function Expenses() {
             <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit">
-              {editingExpense ? "Save Changes" : "Add Expense"}
+            <Button type="submit" disabled={saving}>
+              {saving ? "Saving..." : editingExpense ? "Save Changes" : "Add Expense"}
             </Button>
           </div>
         </form>
       </Modal>
+
+      <ToastContainer toasts={toasts} onRemove={removeToast} />
     </div>
   );
 }

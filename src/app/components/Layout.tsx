@@ -18,13 +18,13 @@ import { Settings } from "./Settings";
 import { Subscription } from "./Subscription";
 import { ShopSetup } from "./ShopSetup";
 import { supabase } from "../../lib/supabase";
-import { useShop } from "../../hooks/useShop";
+import { useShopContext } from "../../contexts/ShopContext";
 import { Loader2 } from "lucide-react";
 
 export function Layout() {
   const [currentPage, setCurrentPage] = useState("login");
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
-  const { shop, loading: shopLoading, fetchShop } = useShop();
+  const { shop, loading: shopLoading, fetchShop } = useShopContext();
 
   useEffect(() => {
     if (!supabase) return;

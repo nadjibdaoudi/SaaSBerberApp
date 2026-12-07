@@ -1,6 +1,5 @@
-import { supabase } from '../../lib/supabase';
-import { clientsService } from "./clients.service";
-import { employeesService } from "./employees.service";
+import type { DbRow } from "./_shared";
+import { createShopCrudService, parseDate, toDateOnly } from "./_shared";
 
 export interface Appointment {
   id?: string;
@@ -20,58 +19,64 @@ export interface Appointment {
   updatedAt?: Date;
 }
 
-let appointments: Appointment[] = [
-  { id: "a1", clientId: "c1", serviceId: "s2", employeeId: "e1", date: new Date("2024-06-15"), time: "10:00", duration: 120, status: "confirmed", price: 120, notes: "" },
-  { id: "a2", clientId: "c2", serviceId: "s1", employeeId: "e3", date: new Date("2024-06-16"), time: "14:00", duration: 60, status: "pending", price: 65, notes: "" },
-  { id: "a3", clientId: "c3", serviceId: "s3", employeeId: "e2", date: new Date("2024-06-14"), time: "11:30", duration: 45, status: "completed", price: 35, notes: "" },
-  { id: "a4", clientId: "c1", serviceId: "s5", employeeId: "e1", date: new Date("2024-06-17"), time: "09:00", duration: 45, status: "pending", price: 45, notes: "Early morning" },
-];
+function mapAppointment(row: DbRow): Appointment {
+  return {
+    id: row.id,
+    clientId: row.client_id,
+    serviceId: row.service_id ?? "",
+    employeeId: row.employee_id ?? "",
+    date: parseDate(row.date) ?? new Date(),
+    time: (row.time ?? "09:00").slice(0, 5),
+    duration: Number(row.duration ?? 60),
+    status: row.status ?? "pending",
+    price: Number(row.price ?? 0),
+    notes: row.notes ?? undefined,
+    createdAt: parseDate(row.created_at),
+    updatedAt: parseDate(row.updated_at),
+  };
+}
 
-let nextId = 40;
-const listeners: Set<(appointments: Appointment[]) => void> = new Set();
+function appointmentToDb(input: Partial<Appointment>): DbRow {
+  const row: DbRow = {};
+  if (input.clientId !== undefined) row.client_id = input.clientId;
+  if (input.serviceId !== undefined) row.service_id = input.serviceId || null;
+  if (input.employeeId !== undefined) row.employee_id = input.employeeId || null;
+  if (input.date !== undefined) row.date = toDateOnly(input.date);
+  if (input.time !== undefined) row.time = input.time.slice(0, 5);
+  if (input.duration !== undefined) row.duration = input.duration;
+  if (input.status !== undefined) row.status = input.status;
+  if (input.price !== undefined) row.price = input.price;
+  if (input.notes !== undefined) row.notes = input.notes.trim() || null;
+  return row;
+}
 
-const notify = () => listeners.forEach((cb) => cb([...appointments]));
+const crud = createShopCrudService<Appointment>({
+  table: "appointments",
+  label: "appointments",
+  map: mapAppointment,
+  toDb: appointmentToDb,
+  orders: [
+    { column: "date", ascending: true },
+    { column: "time", ascending: true },
+  ],
+});
 
 export const appointmentsService = {
-  subscribeToAppointments: (callback: (data: any[]) => void) => {
-    supabase.from('appointments').select('*').then(({ data, error }) => {
-      if (error) console.error('Error fetching appointments:', error);
-      if (data) callback(data);
-    });
-    
-    const channel = supabase.channel('custom-all-channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, (payload) => {
-        supabase.from('appointments').select('*').then(({ data }) => {
-          if (data) callback(data);
-        });
-      })
-      .subscribe();
-      
-    return () => {
-      supabase.removeChannel(channel);
-    };
+  getAppointments: crud.list,
+  getAppointment: crud.get,
+  addAppointment: crud.add,
+  updateAppointment: crud.update,
+  deleteAppointment: crud.remove,
+  subscribeToAppointments: crud.subscribe,
+
+  getAppointmentsByClient: async (clientId: string): Promise<Appointment[]> => {
+    return crud.listWhere("client_id", clientId);
   },
-  getAppointmentss: async (): Promise<any[]> => {
-    const { data, error } = await supabase.from('appointments').select('*');
-    if (error) throw error;
-    return data || [];
-  },
-  getAppointments: async (id: string): Promise<any | null> => {
-    const { data, error } = await supabase.from('appointments').select('*').eq('id', id).single();
-    if (error) throw error;
-    return data;
-  },
-  addAppointments: async (item: any): Promise<string> => {
-    const { data, error } = await supabase.from('appointments').insert([item]).select().single();
-    if (error) throw error;
-    return data.id;
-  },
-  updateAppointments: async (id: string, item: any): Promise<void> => {
-    const { error } = await supabase.from('appointments').update(item).eq('id', id);
-    if (error) throw error;
-  },
-  deleteAppointments: async (id: string): Promise<void> => {
-    const { error } = await supabase.from('appointments').delete().eq('id', id);
-    if (error) throw error;
+
+  updateAppointmentStatus: async (
+    id: string,
+    status: Appointment["status"]
+  ): Promise<Appointment> => {
+    return crud.update(id, { status });
   },
 };

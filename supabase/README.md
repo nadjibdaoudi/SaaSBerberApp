@@ -1,0 +1,32 @@
+# Supabase migrations
+
+Apply in this order:
+
+| File | Purpose |
+| --- | --- |
+| `20261207000100_profiles.sql` | Profiles, RLS, `updated_at` helper, auto-create profile on signup |
+| `20261207000200_shops.sql` | Shops, tenant helpers, slug generation, shop RLS |
+| `20261207000300_core_entities.sql` | Clients, employees, services, appointments, products, expenses, offers + RLS |
+| `20261207000400_subscriptions.sql` | Subscriptions, one live plan per shop, 7-day trial trigger |
+| `20261207000500_realtime.sql` | Adds tables to `supabase_realtime` and sets `REPLICA IDENTITY FULL` |
+| `20261207000600_fix_shop_slug.sql` | Fixes slug generation casing (`Smoke Test` → `smoke-test`) |
+| `20261207000700_sales.sql` | Sales, sale items and the atomic `create_sale` checkout |
+| `20261207000800_appointment_counters.sql` | Syncs client/employee appointment counters and verifies `create_sale` |
+| `20261207000900_sales_write_lockdown.sql` | Makes sales read-only for owners; checkout only through `create_sale` |
+| `20261207001000_subscription_requests.sql` | Owner-plan requests, locked subscriptions and staff activation RPC |
+
+## Safety
+
+- These migrations create a fresh schema; do not apply them to the existing production project without a backup and a migration plan.
+- Apply to the new development project first and run the tenant isolation checks (two users, separate shops).
+- RLS is enabled on every table. Anonymous access is revoked. The `authenticated` role only sees rows whose `shop_id` belongs to `auth.uid()`.
+- `shop_id` has a `DEFAULT public.current_shop_id()` so clients cannot forget it; explicit values are still checked by RLS and composite foreign keys.
+
+## Local CLI
+
+```bash
+npx supabase link --project-ref <new-project-ref>
+npx supabase db push
+```
+
+The hosted project can also be updated with the Supabase MCP `apply_migration` tool, which records versions in `supabase_migrations.schema_migrations`.

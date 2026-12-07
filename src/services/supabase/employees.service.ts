@@ -1,4 +1,6 @@
-import { supabase } from '../../lib/supabase';
+import type { DbRow } from "./_shared";
+import { createShopCrudService, parseDate, toDateOnly } from "./_shared";
+
 export interface Employee {
   id?: string;
   name: string;
@@ -16,58 +18,54 @@ export interface Employee {
   updatedAt?: Date;
 }
 
-let employees: Employee[] = [
-  { id: "e1", name: "Lucia Chen", email: "lucia@salon.com", phone: "555-0201", role: "stylist", status: "active", serviceIds: ["s1", "s2"], specialties: ["Color", "Highlights"], hireDate: new Date("2022-03-01"), appointmentsCount: 210, rating: 4.9 },
-  { id: "e2", name: "Marcus Webb", email: "marcus@salon.com", phone: "555-0202", role: "technician", status: "active", serviceIds: ["s3", "s4"], specialties: ["Nails", "Gel"], hireDate: new Date("2022-08-15"), appointmentsCount: 180, rating: 4.7 },
-  { id: "e3", name: "Priya Nair", email: "priya@salon.com", phone: "555-0203", role: "stylist", status: "active", serviceIds: ["s1", "s2", "s5"], specialties: ["Cuts", "Blowouts"], hireDate: new Date("2023-01-10"), appointmentsCount: 95, rating: 4.8 },
-  { id: "e4", name: "Jordan Kim", email: "jordan@salon.com", phone: "555-0204", role: "receptionist", status: "active", serviceIds: [], specialties: [], hireDate: new Date("2023-06-01"), appointmentsCount: 0, rating: 5.0 },
-];
+function mapEmployee(row: DbRow): Employee {
+  return {
+    id: row.id,
+    name: row.name ?? "",
+    email: row.email ?? "",
+    phone: row.phone ?? "",
+    role: row.role ?? "stylist",
+    status: row.status ?? "active",
+    serviceIds: Array.isArray(row.service_ids) ? row.service_ids : [],
+    specialties: Array.isArray(row.specialties) ? row.specialties : [],
+    hireDate: parseDate(row.hire_date) ?? new Date(),
+    appointmentsCount: Number(row.appointments_count ?? 0),
+    rating: Number(row.rating ?? 5),
+    schedule: row.schedule ?? undefined,
+    createdAt: parseDate(row.created_at),
+    updatedAt: parseDate(row.updated_at),
+  };
+}
 
-let nextId = 20;
-const listeners: Set<(employees: Employee[]) => void> = new Set();
+function employeeToDb(input: Partial<Employee>): DbRow {
+  const row: DbRow = {};
+  if (input.name !== undefined) row.name = input.name.trim();
+  if (input.email !== undefined) row.email = input.email.trim();
+  if (input.phone !== undefined) row.phone = input.phone.trim();
+  if (input.role !== undefined) row.role = input.role;
+  if (input.status !== undefined) row.status = input.status;
+  if (input.serviceIds !== undefined) row.service_ids = input.serviceIds;
+  if (input.specialties !== undefined) row.specialties = input.specialties;
+  if (input.hireDate !== undefined) row.hire_date = toDateOnly(input.hireDate);
+  if (input.appointmentsCount !== undefined) row.appointments_count = input.appointmentsCount;
+  if (input.rating !== undefined) row.rating = input.rating;
+  if (input.schedule !== undefined) row.schedule = input.schedule;
+  return row;
+}
 
-const notify = () => listeners.forEach((cb) => cb([...employees]));
+const crud = createShopCrudService<Employee>({
+  table: "employees",
+  label: "employees",
+  map: mapEmployee,
+  toDb: employeeToDb,
+  orders: [{ column: "name" }],
+});
 
 export const employeesService = {
-  subscribeToEmployees: (callback: (data: any[]) => void) => {
-    supabase.from('employees').select('*').then(({ data, error }) => {
-      if (error) console.error('Error fetching employees:', error);
-      if (data) callback(data);
-    });
-    
-    const channel = supabase.channel('custom-all-channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'employees' }, (payload) => {
-        supabase.from('employees').select('*').then(({ data }) => {
-          if (data) callback(data);
-        });
-      })
-      .subscribe();
-      
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  },
-  getEmployeess: async (): Promise<any[]> => {
-    const { data, error } = await supabase.from('employees').select('*');
-    if (error) throw error;
-    return data || [];
-  },
-  getEmployees: async (id: string): Promise<any | null> => {
-    const { data, error } = await supabase.from('employees').select('*').eq('id', id).single();
-    if (error) throw error;
-    return data;
-  },
-  addEmployees: async (item: any): Promise<string> => {
-    const { data, error } = await supabase.from('employees').insert([item]).select().single();
-    if (error) throw error;
-    return data.id;
-  },
-  updateEmployees: async (id: string, item: any): Promise<void> => {
-    const { error } = await supabase.from('employees').update(item).eq('id', id);
-    if (error) throw error;
-  },
-  deleteEmployees: async (id: string): Promise<void> => {
-    const { error } = await supabase.from('employees').delete().eq('id', id);
-    if (error) throw error;
-  },
+  getEmployees: crud.list,
+  getEmployee: crud.get,
+  addEmployee: crud.add,
+  updateEmployee: crud.update,
+  deleteEmployee: crud.remove,
+  subscribeToEmployees: crud.subscribe,
 };

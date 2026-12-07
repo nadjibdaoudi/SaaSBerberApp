@@ -1,4 +1,6 @@
-import { supabase } from '../../lib/supabase';
+import type { DbRow } from "./_shared";
+import { createShopCrudService, parseDate } from "./_shared";
+
 export interface Service {
   id?: string;
   name: string;
@@ -12,59 +14,46 @@ export interface Service {
   updatedAt?: Date;
 }
 
-let services: Service[] = [
-  { id: "s1", name: "Haircut & Style", description: "Precision cut and blowout", price: 65, duration: 60, category: "Hair", employeeIds: ["e1", "e3"], active: true },
-  { id: "s2", name: "Color & Highlights", description: "Full color or partial highlights", price: 120, duration: 120, category: "Hair", employeeIds: ["e1", "e3"], active: true },
-  { id: "s3", name: "Classic Manicure", description: "Shape, buff, and polish", price: 35, duration: 45, category: "Nails", employeeIds: ["e2"], active: true },
-  { id: "s4", name: "Gel Nails", description: "Long-lasting gel application", price: 55, duration: 60, category: "Nails", employeeIds: ["e2"], active: true },
-  { id: "s5", name: "Blowout", description: "Wash and blowdry", price: 45, duration: 45, category: "Hair", employeeIds: ["e1", "e3"], active: true },
-];
+function mapService(row: DbRow): Service {
+  return {
+    id: row.id,
+    name: row.name ?? "",
+    description: row.description ?? "",
+    price: Number(row.price ?? 0),
+    duration: Number(row.duration ?? 30),
+    category: row.category ?? "",
+    employeeIds: Array.isArray(row.employee_ids) ? row.employee_ids : [],
+    active: row.active ?? true,
+    createdAt: parseDate(row.created_at),
+    updatedAt: parseDate(row.updated_at),
+  };
+}
 
-let nextId = 30;
-const listeners: Set<(services: Service[]) => void> = new Set();
+function serviceToDb(input: Partial<Service>): DbRow {
+  const row: DbRow = {};
+  if (input.name !== undefined) row.name = input.name.trim();
+  if (input.description !== undefined) row.description = input.description.trim();
+  if (input.price !== undefined) row.price = input.price;
+  if (input.duration !== undefined) row.duration = input.duration;
+  if (input.category !== undefined) row.category = input.category.trim();
+  if (input.employeeIds !== undefined) row.employee_ids = input.employeeIds;
+  if (input.active !== undefined) row.active = input.active;
+  return row;
+}
 
-const notify = () => listeners.forEach((cb) => cb([...services]));
+const crud = createShopCrudService<Service>({
+  table: "services",
+  label: "services",
+  map: mapService,
+  toDb: serviceToDb,
+  orders: [{ column: "name" }],
+});
 
 export const servicesService = {
-  subscribeToServices: (callback: (data: any[]) => void) => {
-    supabase.from('services').select('*').then(({ data, error }) => {
-      if (error) console.error('Error fetching services:', error);
-      if (data) callback(data);
-    });
-    
-    const channel = supabase.channel('custom-all-channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'services' }, (payload) => {
-        supabase.from('services').select('*').then(({ data }) => {
-          if (data) callback(data);
-        });
-      })
-      .subscribe();
-      
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  },
-  getServicess: async (): Promise<any[]> => {
-    const { data, error } = await supabase.from('services').select('*');
-    if (error) throw error;
-    return data || [];
-  },
-  getServices: async (id: string): Promise<any | null> => {
-    const { data, error } = await supabase.from('services').select('*').eq('id', id).single();
-    if (error) throw error;
-    return data;
-  },
-  addServices: async (item: any): Promise<string> => {
-    const { data, error } = await supabase.from('services').insert([item]).select().single();
-    if (error) throw error;
-    return data.id;
-  },
-  updateServices: async (id: string, item: any): Promise<void> => {
-    const { error } = await supabase.from('services').update(item).eq('id', id);
-    if (error) throw error;
-  },
-  deleteServices: async (id: string): Promise<void> => {
-    const { error } = await supabase.from('services').delete().eq('id', id);
-    if (error) throw error;
-  },
+  getServices: crud.list,
+  getService: crud.get,
+  addService: crud.add,
+  updateService: crud.update,
+  deleteService: crud.remove,
+  subscribeToServices: crud.subscribe,
 };
