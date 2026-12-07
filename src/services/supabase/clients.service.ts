@@ -1,4 +1,6 @@
-import { supabase } from '../../lib/supabase';
+import { supabase } from "../../lib/supabase";
+import { createShopCrudService, dbError, parseDate, toDateOnly, type DbRow } from "./_shared";
+
 export interface Client {
   id?: string;
   name: string;
@@ -15,58 +17,63 @@ export interface Client {
   updatedAt?: Date;
 }
 
-let clients: Client[] = [
-  { id: "c1", name: "Sofia Martinez", email: "sofia@example.com", phone: "555-0101", status: "vip", totalSpent: 1240, appointmentsCount: 12, joinDate: new Date("2023-01-15"), lastVisit: new Date("2024-06-10") },
-  { id: "c2", name: "James Liu", email: "james@example.com", phone: "555-0102", status: "active", totalSpent: 420, appointmentsCount: 5, joinDate: new Date("2023-05-20"), lastVisit: new Date("2024-05-28") },
-  { id: "c3", name: "Amara Osei", email: "amara@example.com", phone: "555-0103", status: "active", totalSpent: 760, appointmentsCount: 8, joinDate: new Date("2023-03-10"), lastVisit: new Date("2024-06-01") },
-  { id: "c4", name: "Noah Petrov", email: "noah@example.com", phone: "555-0104", status: "inactive", totalSpent: 90, appointmentsCount: 1, joinDate: new Date("2024-01-05") },
-];
+function mapClient(row: DbRow): Client {
+  return {
+    id: row.id,
+    name: row.name ?? "",
+    email: row.email ?? "",
+    phone: row.phone ?? "",
+    address: row.address ?? undefined,
+    status: row.status ?? "active",
+    totalSpent: Number(row.total_spent ?? 0),
+    appointmentsCount: Number(row.appointments_count ?? 0),
+    lastVisit: parseDate(row.last_visit),
+    joinDate: parseDate(row.join_date) ?? new Date(),
+    notes: row.notes ?? undefined,
+    createdAt: parseDate(row.created_at),
+    updatedAt: parseDate(row.updated_at),
+  };
+}
 
-let nextId = 10;
-const listeners: Set<(clients: Client[]) => void> = new Set();
+function clientToDb(input: Partial<Client>): DbRow {
+  const row: DbRow = {};
+  if (input.name !== undefined) row.name = input.name.trim();
+  if (input.email !== undefined) row.email = input.email.trim();
+  if (input.phone !== undefined) row.phone = input.phone.trim();
+  if (input.address !== undefined) row.address = input.address.trim() || null;
+  if (input.status !== undefined) row.status = input.status;
+  if (input.totalSpent !== undefined) row.total_spent = input.totalSpent;
+  if (input.appointmentsCount !== undefined) row.appointments_count = input.appointmentsCount;
+  if (input.lastVisit !== undefined) row.last_visit = toDateOnly(input.lastVisit);
+  if (input.joinDate !== undefined) row.join_date = toDateOnly(input.joinDate);
+  if (input.notes !== undefined) row.notes = input.notes.trim() || null;
+  return row;
+}
 
-const notify = () => listeners.forEach((cb) => cb([...clients]));
+const crud = createShopCrudService<Client>({
+  table: "clients",
+  label: "clients",
+  map: mapClient,
+  toDb: clientToDb,
+  orders: [{ column: "name" }],
+});
 
 export const clientsService = {
-  subscribeToClients: (callback: (data: any[]) => void) => {
-    supabase.from('clients').select('*').then(({ data, error }) => {
-      if (error) console.error('Error fetching clients:', error);
-      if (data) callback(data);
+  getClients: crud.list,
+  getClient: crud.get,
+  addClient: crud.add,
+  updateClient: crud.update,
+  deleteClient: crud.remove,
+  subscribeToClients: crud.subscribe,
+
+  /**
+   * Atomically records a completed sale for a client.
+   */
+  updateClientStats: async (clientId: string, amount: number): Promise<void> => {
+    const { error } = await supabase.rpc("increment_client_stats", {
+      p_client_id: clientId,
+      p_amount: amount,
     });
-    
-    const channel = supabase.channel('custom-all-channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'clients' }, (payload) => {
-        supabase.from('clients').select('*').then(({ data }) => {
-          if (data) callback(data);
-        });
-      })
-      .subscribe();
-      
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  },
-  getClientss: async (): Promise<any[]> => {
-    const { data, error } = await supabase.from('clients').select('*');
-    if (error) throw error;
-    return data || [];
-  },
-  getClients: async (id: string): Promise<any | null> => {
-    const { data, error } = await supabase.from('clients').select('*').eq('id', id).single();
-    if (error) throw error;
-    return data;
-  },
-  addClients: async (item: any): Promise<string> => {
-    const { data, error } = await supabase.from('clients').insert([item]).select().single();
-    if (error) throw error;
-    return data.id;
-  },
-  updateClients: async (id: string, item: any): Promise<void> => {
-    const { error } = await supabase.from('clients').update(item).eq('id', id);
-    if (error) throw error;
-  },
-  deleteClients: async (id: string): Promise<void> => {
-    const { error } = await supabase.from('clients').delete().eq('id', id);
-    if (error) throw error;
+    if (error) throw dbError(error, "Could not update client statistics");
   },
 };

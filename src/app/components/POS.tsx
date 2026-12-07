@@ -35,6 +35,7 @@ export function POS() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [selectedClient, setSelectedClient] = useState<string>("");
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "card">("card");
+  const [checkingOut, setCheckingOut] = useState(false);
 
   useEffect(() => {
     const unsubProducts = productsService.subscribeToProducts(setProducts);
@@ -92,23 +93,33 @@ export function POS() {
     setCart(prev => prev.filter(item => !(item.id === id && item.type === type)));
   };
 
+  const TAX_RATE = 0.19; // Algerian standard VAT
   const subtotal = cart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
-  const tax = subtotal * 0.08; // 8% tax
+  const tax = subtotal * TAX_RATE;
   const total = subtotal + tax;
 
-  const handleCheckout = () => {
+  const handleCheckout = async () => {
     if (cart.length === 0) {
       alert("Cart is empty");
       return;
     }
-    
-    if (selectedClient) {
-      clientsService.updateClientStats(selectedClient, total);
+
+    try {
+      setCheckingOut(true);
+      if (selectedClient) {
+        await clientsService.updateClientStats(selectedClient, total);
+      }
+      alert(
+        `Sale of $${total.toFixed(2)} recorded via ${paymentMethod.toUpperCase()}.`
+      );
+      setCart([]);
+      setSelectedClient("");
+    } catch (error: any) {
+      console.error("Checkout failed:", error);
+      alert(`Could not record the sale: ${error.message || "Unknown error"}`);
+    } finally {
+      setCheckingOut(false);
     }
-    
-    alert(`Payment of $${total.toFixed(2)} completed successfully via ${paymentMethod.toUpperCase()}`);
-    setCart([]);
-    setSelectedClient("");
   };
 
   return (
@@ -270,7 +281,7 @@ export function POS() {
               <span>${subtotal.toFixed(2)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Tax (8%)</span>
+              <span className="text-muted-foreground">Tax (19%)</span>
               <span>${tax.toFixed(2)}</span>
             </div>
             <Separator className="my-2" />
@@ -302,10 +313,10 @@ export function POS() {
           <Button 
             size="lg" 
             className="w-full text-lg h-14"
-            disabled={cart.length === 0}
+            disabled={cart.length === 0 || checkingOut}
             onClick={handleCheckout}
           >
-            Charge ${total.toFixed(2)}
+            {checkingOut ? "Recording..." : `Charge $${total.toFixed(2)}`}
           </Button>
         </div>
       </Card>

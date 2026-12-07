@@ -26,7 +26,13 @@ export function ClientsSupabase() {
 
   useEffect(() => {
     setLoading(true);
-    const unsubscribe = clientsService.subscribeToClients((data) => {
+    const unsubscribe = clientsService.subscribeToClients((data, error) => {
+      if (error) {
+        console.error("Failed to load clients:", error);
+        showToast(error.message, "error");
+        setLoading(false);
+        return;
+      }
       setClients(data);
       setLoading(false);
     });

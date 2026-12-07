@@ -1,4 +1,5 @@
 import { supabase } from "../../lib/supabase";
+import { clearShopCache } from "./_shared";
 
 export interface Shop {
   id: string;
@@ -61,32 +62,21 @@ export function slugifyShopName(name: string): string {
 
 export const shopsService = {
   /**
-   * Generates a unique slug for a given shop name by testing against existing records
+   * Generates a unique slug for a given shop name using a SECURITY DEFINER
+   * function, because RLS only lets an owner see their own shop.
    */
   generateUniqueSlug: async (name: string): Promise<string> => {
-    const baseSlug = slugifyShopName(name);
-    if (!supabase) return baseSlug;
+    const fallback = slugifyShopName(name);
+    const { data, error } = await supabase.rpc("generate_unique_shop_slug", {
+      p_name: name,
+    });
 
-    let candidate = baseSlug;
-    let counter = 1;
-    let isUnique = false;
-
-    while (!isUnique && counter <= 50) {
-      const { data } = await supabase
-        .from("shops")
-        .select("id")
-        .eq("slug", candidate)
-        .maybeSingle();
-
-      if (!data) {
-        isUnique = true;
-      } else {
-        counter += 1;
-        candidate = `${baseSlug}-${counter}`;
-      }
+    if (error) {
+      console.warn("Could not generate a unique slug, using local fallback:", error.message);
+      return fallback;
     }
 
-    return candidate;
+    return (data as string) || fallback;
   },
 
   /**
@@ -150,15 +140,15 @@ export const shopsService = {
       return existingShop;
     }
 
-    // Determine unique slug
-    const finalSlug = input.slug?.trim()
+    // Determine a unique slug. The DB function can see all shops (RLS would
+    // otherwise hide other tenants' slugs).
+    let finalSlug = input.slug?.trim()
       ? slugifyShopName(input.slug)
       : await shopsService.generateUniqueSlug(input.name);
 
     const payload: Record<string, any> = {
       owner_id: ownerId,
       name: input.name.trim(),
-      slug: finalSlug,
       phone: input.phone?.trim() || null,
       email: input.email?.trim() || userData.user.email || null,
       address: input.address?.trim() || null,
@@ -167,38 +157,38 @@ export const shopsService = {
       logo_url: input.logo_url?.trim() || null,
       currency: input.currency?.trim() || "DZD",
       timezone: input.timezone?.trim() || "Africa/Algiers",
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      business_type: input.business_type?.trim() || "Barber Shop",
     };
 
-    if (input.business_type) {
-      payload.business_type = input.business_type.trim();
-    }
-
-    let { data, error } = await supabase
-      .from("shops")
-      .insert([payload])
-      .select()
-      .single();
-
-    // Fallback if business_type column is not yet present on remote DB instance
-    if (error && error.message && error.message.toLowerCase().includes("business_type")) {
-      delete payload.business_type;
-      const retryResult = await supabase
+    // Handle races on the slug/owner unique indexes instead of surfacing a
+    // raw 23505 error to the onboarding screen.
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const { data, error } = await supabase
         .from("shops")
-        .insert([payload])
+        .insert([{ ...payload, slug: finalSlug }])
         .select()
         .single();
-      data = retryResult.data;
-      error = retryResult.error;
-    }
 
-    if (error) {
+      if (!error) {
+        clearShopCache();
+        return data as Shop;
+      }
+
+      if (error.code === "23505" && error.message.includes("shops_owner_unique_idx")) {
+        const existing = await shopsService.getCurrentShop(ownerId);
+        if (existing) return existing;
+      }
+
+      if (error.code === "23505") {
+        finalSlug = await shopsService.generateUniqueSlug(`${input.name} ${attempt + 2}`);
+        continue;
+      }
+
       console.error("Failed to create shop in Supabase:", error);
       throw new Error(error.message || "Failed to create shop.");
     }
 
-    return data as Shop;
+    throw new Error("Could not create a unique shop address. Please try a different name.");
   },
 
   /**
@@ -310,6 +300,7 @@ export const shopsService = {
       throw new Error(error.message || "Failed to delete shop.");
     }
 
+    clearShopCache();
     return true;
   },
 

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-ssr/
+.env
+.env.local
+.env.*.local
+*.local
+.DS_Store
+*.log
+dev.log
+tsconfig.tsbuildinfo
+.vercel
+supabase/.temp/
+new-file.tsx

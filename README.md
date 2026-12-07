@@ -1,11 +1,54 @@
+# SaaS Berber App
 
-  # SaaS Berber App
+Barbershop management app (React 18 + Vite 6 + Tailwind 4 + Supabase).
 
-  This is a code bundle for SaaS Berber App. The original project is available at https://www.figma.com/design/wTlbQ6zOtgRVgmjHNFFazp/SaaS-Berber-App.
+The original Figma source is at https://www.figma.com/design/wTlbQ6zOtgRVgmjHNFFazp/SaaS-Berber-App.
 
-  ## Running the code
+## Requirements
 
-  Run `npm i` to install the dependencies.
+- Node.js 20+
+- A Supabase project (see `supabase/README.md`)
+- npm
 
-  Run `npm run dev` to start the development server.
-  
+## Setup
+
+```bash
+npm ci
+cp .env.example .env.local
+```
+
+Fill in `.env.local`:
+
+```dotenv
+VITE_SUPABASE_URL=https://<project-ref>.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
+
+Use the **publishable/anon** key only. Never put the `service_role`/secret key in a `VITE_*` variable.
+
+Apply the database migrations in `supabase/migrations` (see `supabase/README.md`), then:
+
+```bash
+npm run dev
+```
+
+Open http://127.0.0.1:3000.
+
+## Scripts
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Vite dev server on `127.0.0.1:3000` |
+| `npm run build` | Production build in `dist/` |
+| `npm run preview` | Preview the production build |
+| `npm run typecheck` | TypeScript check (`tsc --noEmit`) |
+
+## Authentication
+
+Email/password sign-up and sign-in work out of the box. Google, Apple and Microsoft buttons are present but require the providers to be configured in Supabase → Authentication → Providers with their client IDs and secrets.
+
+New email accounts must confirm their address before signing in unless email confirmation is disabled in the Supabase Auth settings.
+
+## Multi-tenancy
+
+Every business table is scoped by `shop_id`. RLS only exposes rows belonging to the signed-in owner's shop, and writes use composite foreign keys so cross-shop references are rejected by Postgres. See `src/services/supabase/README.md` for client-side conventions.

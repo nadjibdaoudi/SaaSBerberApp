@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Card, CardContent } from "./ui/card";
+import { Input } from "./ui/input";
+import { Label } from "./ui/label";
 import { supabase } from "../../lib/supabase";
 
 interface LoginProps {
@@ -28,6 +30,11 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isContactOpen, setIsContactOpen] = useState(false);
   const [activeLegalModal, setActiveLegalModal] = useState<"terms" | "privacy" | null>(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailNotice, setEmailNotice] = useState<string | null>(null);
 
   const handleOAuthSignIn = async (providerName: "Google" | "Apple" | "Microsoft") => {
     setErrorMsg(null);
@@ -56,8 +63,78 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
       }
     } catch (error: any) {
       console.error(`Supabase OAuth error for ${providerName}:`, error);
-      setErrorMsg(`${providerName} sign-in failed. Please try again.`);
+      setErrorMsg(
+        error?.message
+          ? `${providerName} sign-in failed: ${error.message}`
+          : `${providerName} sign-in failed. Please try again.`
+      );
       setLoadingProvider(null);
+    }
+  };
+
+  const handleEmailAuth = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setErrorMsg(null);
+    setEmailNotice(null);
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !trimmedEmail.includes("@")) {
+      setErrorMsg("Please enter a valid email address.");
+      return;
+    }
+    if (password.length < 6) {
+      setErrorMsg("The password must be at least 6 characters long.");
+      return;
+    }
+
+    try {
+      setEmailBusy(true);
+
+      if (mode === "signup") {
+        const { data, error } = await supabase.auth.signUp({
+          email: trimmedEmail,
+          password,
+          options: {
+            data: {
+              full_name: fullName.trim() || trimmedEmail.split("@")[0],
+            },
+          },
+        });
+        if (error) throw error;
+
+        if (data.session) {
+          // The auth listener in Layout switches to the dashboard.
+          return;
+        }
+
+        setEmailNotice(
+          "Account created. Check your inbox to confirm your email, then sign in."
+        );
+        setPassword("");
+        setMode("signin");
+        if (onNavigate) onNavigate("login");
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: trimmedEmail,
+          password,
+        });
+        if (error) throw error;
+        // The auth listener in Layout switches to the dashboard.
+      }
+    } catch (error: any) {
+      console.error("Supabase email auth error:", error);
+      const message: string = error?.message || "Authentication failed.";
+      if (message.toLowerCase().includes("email not confirmed")) {
+        setErrorMsg(
+          "Your email is not confirmed yet. Open the confirmation link we sent you, then sign in."
+        );
+      } else if (message.toLowerCase().includes("invalid login credentials")) {
+        setErrorMsg("Incorrect email or password.");
+      } else {
+        setErrorMsg(message);
+      }
+    } finally {
+      setEmailBusy(false);
     }
   };
 
@@ -240,6 +317,90 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                     <span>Continue with Microsoft</span>
                   </Button>
                 </div>
+
+                {/* Email / password fallback (social providers need setup) */}
+                <div className="relative py-1">
+                  <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                    <div className="w-full border-t border-emerald-500/15" />
+                  </div>
+                  <div className="relative flex justify-center">
+                    <span className="bg-slate-900 px-3 text-[11px] uppercase tracking-wider text-emerald-200/50">
+                      or use email
+                    </span>
+                  </div>
+                </div>
+
+                <form onSubmit={handleEmailAuth} className="space-y-3">
+                  {mode === "signup" && (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="full-name" className="text-xs font-semibold text-emerald-100">
+                        Full name
+                      </Label>
+                      <Input
+                        id="full-name"
+                        type="text"
+                        autoComplete="name"
+                        placeholder="e.g. Karim Benali"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        className="bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
+                      />
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="email" className="text-xs font-semibold text-emerald-100">
+                      Email
+                    </Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      autoComplete="email"
+                      placeholder="you@example.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
+                      required
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="password" className="text-xs font-semibold text-emerald-100">
+                      Password
+                    </Label>
+                    <Input
+                      id="password"
+                      type="password"
+                      autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                      placeholder="At least 6 characters"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
+                      required
+                      minLength={6}
+                    />
+                  </div>
+
+                  <Button
+                    type="submit"
+                    disabled={emailBusy}
+                    className="w-full h-12 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold rounded-xl shadow-lg shadow-emerald-500/20"
+                  >
+                    {emailBusy ? (
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                    ) : mode === "signin" ? (
+                      "Sign in with email"
+                    ) : (
+                      "Create account"
+                    )}
+                  </Button>
+                </form>
+
+                {emailNotice && (
+                  <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-100 text-sm">
+                    {emailNotice}
+                  </div>
+                )}
 
                 {/* Toggle Sign In / Create Account */}
                 <div className="pt-2 text-center text-xs text-emerald-200/70 border-t border-emerald-500/15">

@@ -33,7 +33,13 @@ export function AppointmentsSupabase() {
     setLoading(true);
 
     const unsubscribeAppointments = appointmentsService.subscribeToAppointments(
-      (data) => {
+      (data, error) => {
+        if (error) {
+          console.error("Failed to load appointments:", error);
+          showToast(error.message, "error");
+          setLoading(false);
+          return;
+        }
         setAppointments(data);
         setLoading(false);
       }

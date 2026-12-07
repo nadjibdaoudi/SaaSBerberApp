@@ -28,13 +28,24 @@ export function ServicesSupabase() {
     setLoading(true);
 
     // Subscribe to services
-    const unsubscribeServices = servicesService.subscribeToServices((data) => {
+    const unsubscribeServices = servicesService.subscribeToServices((data, error) => {
+      if (error) {
+        console.error("Failed to load services:", error);
+        showToast(error.message, "error");
+        setLoading(false);
+        return;
+      }
       setServices(data);
       setLoading(false);
     });
 
     // Subscribe to employees for assignment
-    const unsubscribeEmployees = employeesService.subscribeToEmployees((data) => {
+    const unsubscribeEmployees = employeesService.subscribeToEmployees((data, error) => {
+      if (error) {
+        console.error("Failed to load employees:", error);
+        showToast(error.message, "error");
+        return;
+      }
       setEmployees(data.filter((emp) => emp.status === "active"));
     });
 

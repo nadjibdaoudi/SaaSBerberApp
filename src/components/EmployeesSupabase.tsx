@@ -26,12 +26,23 @@ export function EmployeesSupabase() {
   useEffect(() => {
     setLoading(true);
 
-    const unsubscribeEmployees = employeesService.subscribeToEmployees((data) => {
+    const unsubscribeEmployees = employeesService.subscribeToEmployees((data, error) => {
+      if (error) {
+        console.error("Failed to load employees:", error);
+        showToast(error.message, "error");
+        setLoading(false);
+        return;
+      }
       setEmployees(data);
       setLoading(false);
     });
 
-    const unsubscribeServices = servicesService.subscribeToServices((data) => {
+    const unsubscribeServices = servicesService.subscribeToServices((data, error) => {
+      if (error) {
+        console.error("Failed to load services:", error);
+        showToast(error.message, "error");
+        return;
+      }
       setServices(data.filter((svc) => svc.active));
     });
 
