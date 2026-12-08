@@ -30,7 +30,7 @@ function mapEmployee(row: DbRow): Employee {
     specialties: Array.isArray(row.specialties) ? row.specialties : [],
     hireDate: parseDate(row.hire_date) ?? new Date(),
     appointmentsCount: Number(row.appointments_count ?? 0),
-    rating: Number(row.rating ?? 5),
+    rating: Number(row.rating ?? 0),
     schedule: row.schedule ?? undefined,
     createdAt: parseDate(row.created_at),
     updatedAt: parseDate(row.updated_at),

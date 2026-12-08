@@ -310,23 +310,22 @@ export const shopsService = {
   subscribeToShop: (ownerId: string, onUpdate: (shop: Shop) => void) => {
     if (!supabase || !ownerId) return () => {};
 
-    const channel = supabase
-      .channel(`shop-owner-${ownerId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "shops",
-          filter: `owner_id=eq.${ownerId}`,
-        },
-        (payload) => {
-          if (payload.new) {
-            onUpdate(payload.new as Shop);
-          }
+    const channel = supabase.channel(`shop-owner-${ownerId}-${Date.now()}`);
+    channel.on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "shops",
+        filter: `owner_id=eq.${ownerId}`,
+      },
+      (payload) => {
+        if (payload.new && Object.keys(payload.new).length > 0) {
+          onUpdate(payload.new as Shop);
         }
-      )
-      .subscribe();
+      }
+    );
+    channel.subscribe();
 
     return () => {
       supabase.removeChannel(channel);

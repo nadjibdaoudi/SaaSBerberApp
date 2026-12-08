@@ -202,24 +202,23 @@ export function createShopCrudService<T extends { id?: string }>(options: CrudOp
         if (closed) return;
 
         const topic = `${options.table}:${shopId}:${Math.random().toString(36).slice(2)}`;
-        channel = supabase
-          .channel(topic)
-          .on(
-            "postgres_changes",
-            {
-              event: "*",
-              schema: "public",
-              table: options.table,
-              filter: `shop_id=eq.${shopId}`,
-            },
-            () => {
-              if (refreshTimer) clearTimeout(refreshTimer);
-              refreshTimer = setTimeout(() => {
-                void refresh();
-              }, 120);
-            }
-          )
-          .subscribe((status) => {
+        channel = supabase.channel(topic);
+        channel.on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: options.table,
+            filter: `shop_id=eq.${shopId}`,
+          },
+          () => {
+            if (refreshTimer) clearTimeout(refreshTimer);
+            refreshTimer = setTimeout(() => {
+              void refresh();
+            }, 120);
+          }
+        );
+        channel.subscribe((status) => {
             if (closed) return;
             if (status === "SUBSCRIBED" && !caughtUp) {
               caughtUp = true;
