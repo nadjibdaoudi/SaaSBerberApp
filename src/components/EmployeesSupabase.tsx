@@ -128,7 +128,9 @@ export function EmployeesSupabase() {
       render: (employee) => (
         <div className="flex items-center gap-1">
           <Award className="w-4 h-4 text-yellow-500" />
-          <span className="font-medium">{employee.rating.toFixed(1)}</span>
+          <span className="font-medium">
+            {employee.rating > 0 ? employee.rating.toFixed(1) : "—"}
+          </span>
         </div>
       ),
     },
@@ -218,7 +220,7 @@ export function EmployeesSupabase() {
           specialties: formData.specialties || [],
           hireDate: formData.hireDate || new Date(),
           appointmentsCount: 0,
-          rating: 5.0,
+          rating: 0,
         });
         showToast("Employee added successfully", "success");
       }

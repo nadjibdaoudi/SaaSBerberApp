@@ -189,23 +189,22 @@ export const profilesService = {
   subscribeToProfile: (userId: string, onUpdate: (profile: Profile) => void) => {
     if (!supabase || !userId) return () => {};
 
-    const channel = supabase
-      .channel(`profile-${userId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "profiles",
-          filter: `id=eq.${userId}`,
-        },
-        (payload) => {
-          if (payload.new) {
-            onUpdate(payload.new as Profile);
-          }
+    const channel = supabase.channel(`profile-${userId}-${Date.now()}`);
+    channel.on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "profiles",
+        filter: `id=eq.${userId}`,
+      },
+      (payload) => {
+        if (payload.new && Object.keys(payload.new).length > 0) {
+          onUpdate(payload.new as Profile);
         }
-      )
-      .subscribe();
+      }
+    );
+    channel.subscribe();
 
     return () => {
       supabase.removeChannel(channel);
