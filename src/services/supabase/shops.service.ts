@@ -15,6 +15,7 @@ export interface Shop {
   business_type?: string | null;
   currency: string;
   timezone: string;
+  monthly_revenue_goal?: number;
   created_at?: string;
   updated_at?: string;
 }
@@ -31,6 +32,7 @@ export interface CreateShopInput {
   business_type?: string;
   currency?: string;
   timezone?: string;
+  monthly_revenue_goal?: number;
 }
 
 export interface UpdateShopInput {
@@ -45,6 +47,7 @@ export interface UpdateShopInput {
   business_type?: string;
   currency?: string;
   timezone?: string;
+  monthly_revenue_goal?: number;
 }
 
 /**
@@ -157,6 +160,7 @@ export const shopsService = {
       logo_url: input.logo_url?.trim() || null,
       currency: input.currency?.trim() || "DZD",
       timezone: input.timezone?.trim() || "Africa/Algiers",
+      monthly_revenue_goal: Number(input.monthly_revenue_goal || 0),
       business_type: input.business_type?.trim() || "Barber Shop",
     };
 
@@ -243,6 +247,9 @@ export const shopsService = {
     }
     if (typeof updates.business_type === "string") {
       sanitizedPayload.business_type = updates.business_type.trim();
+    }
+    if (typeof updates.monthly_revenue_goal === "number") {
+      sanitizedPayload.monthly_revenue_goal = updates.monthly_revenue_goal;
     }
 
     let { data, error } = await supabase

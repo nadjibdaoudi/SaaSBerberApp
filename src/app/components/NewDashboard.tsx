@@ -25,6 +25,12 @@ import {
   Package,
   RefreshCw,
   Loader2,
+  Clock,
+  AlertTriangle,
+  Target,
+  BadgeDollarSign,
+  UserCheck,
+  Trophy,
 } from "lucide-react";
 import { clientsService, type Client } from "../../services/supabase/clients.service";
 import {
@@ -34,6 +40,7 @@ import {
 import { productsService, type Product } from "../../services/supabase/products.service";
 import { salesService, type Sale } from "../../services/supabase/sales.service";
 import { useShopContext } from "../../contexts/ShopContext";
+import { employeesService, type Employee } from "../../services/supabase/employees.service";
 import { useSubscription } from "../../hooks/useSubscription";
 
 type Activity = {
@@ -57,6 +64,18 @@ type Notification = {
 
 function startOfMonth(date: Date, offset = 0): Date {
   return new Date(date.getFullYear(), date.getMonth() + offset, 1);
+}
+
+function startOfDay(date: Date): Date {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function endOfDay(date: Date): Date {
+  const d = new Date(date);
+  d.setHours(23, 59, 59, 999);
+  return d;
 }
 
 function monthKey(date: Date): string {
@@ -87,6 +106,7 @@ export function NewDashboard() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
+  const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [readNotifications, setReadNotifications] = useState<Set<string>>(new Set());
@@ -106,17 +126,19 @@ export function NewDashboard() {
       const now = new Date();
       const from = startOfMonth(now, -5);
 
-      const [clientRows, appointmentRows, productRows, saleRows] = await Promise.all([
+      const [clientRows, appointmentRows, productRows, saleRows, employeeRows] = await Promise.all([
         clientsService.getClients(),
         appointmentsService.getAppointments(),
         productsService.getProducts(),
         salesService.getSales({ from }),
+        employeesService.getEmployees(),
       ]);
 
       setClients(clientRows);
       setAppointments(appointmentRows);
       setProducts(productRows);
       setSales(saleRows);
+      setEmployees(employeeRows);
     } catch (err: any) {
       console.error("Dashboard load failed:", err);
       setError(err.message || "Could not load the dashboard.");
@@ -235,6 +257,100 @@ export function NewDashboard() {
       .slice(0, 5);
   }, [sales]);
 
+
+  const today = new Date();
+  const todayStart = startOfDay(today);
+  const todayEnd = endOfDay(today);
+  const monthStart = startOfMonth(today, 0);
+
+  const todaySales = useMemo(
+    () => sales.filter((s) => s.createdAt >= todayStart && s.createdAt <= todayEnd),
+    [sales, todayStart.getTime(), todayEnd.getTime()]
+  );
+  const todayPaidSales = useMemo(() => todaySales.filter((s) => s.paymentStatus === "paid"), [todaySales]);
+  const todayRevenue = todayPaidSales.reduce((sum, s) => sum + s.total, 0);
+  const todayAppointments = appointments.filter(
+    (a) => a.date.toDateString() === today.toDateString() && a.status !== "cancelled"
+  );
+  const todayCompleted = appointments.filter(
+    (a) => a.date.toDateString() === today.toDateString() && a.status === "completed"
+  ).length;
+
+  const bestBarber = useMemo(() => {
+    const byEmp = new Map<string, { name: string; revenue: number; bookings: number }>();
+    for (const emp of employees) byEmp.set(emp.id!, { name: emp.name, revenue: 0, bookings: 0 });
+    for (const sale of sales) {
+      if (sale.createdAt < monthStart) continue;
+      for (const item of sale.items) {
+        if (!item.employeeId) continue;
+        const row = byEmp.get(item.employeeId);
+        if (row) row.revenue += item.lineTotal;
+      }
+    }
+    for (const appt of appointments) {
+      if (appt.date < monthStart || appt.status === "cancelled" || !appt.employeeId) continue;
+      const row = byEmp.get(appt.employeeId);
+      if (row) row.bookings += 1;
+    }
+    const list = Array.from(byEmp.values()).filter((r) => r.revenue > 0 || r.bookings > 0);
+    list.sort((a, b) => b.revenue - a.revenue || b.bookings - a.bookings);
+    return list[0] || null;
+  }, [employees, sales, appointments, monthStart.getTime()]);
+
+  const peakHours = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const appt of appointments) {
+      if (appt.status === "cancelled") continue;
+      const hour = (appt.time || "00:00").slice(0, 2);
+      const label = `${hour}:00`;
+      counts.set(label, (counts.get(label) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([hour, count]) => ({ hour, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+  }, [appointments]);
+
+  const retention = useMemo(() => {
+    const withVisits = clients.filter((c) => (c.appointmentsCount || 0) >= 1);
+    const returning = clients.filter((c) => (c.appointmentsCount || 0) >= 2);
+    const rate = withVisits.length > 0 ? (returning.length / withVisits.length) * 100 : 0;
+    return { rate, returning: returning.length, total: withVisits.length };
+  }, [clients]);
+
+  const unpaidSales = useMemo(() => sales.filter((s) => s.paymentStatus === "unpaid" || s.paymentStatus === "partial"), [sales]);
+  const unpaidTotal = unpaidSales.reduce((sum, s) => sum + s.total, 0);
+
+  const upcomingAppointments = useMemo(() => {
+    const now = new Date();
+    return appointments
+      .filter((a) => {
+        if (a.status === "cancelled" || a.status === "completed") return false;
+        const dt = new Date(a.date);
+        const [hh, mm] = (a.time || "00:00").split(":").map(Number);
+        dt.setHours(hh || 0, mm || 0, 0, 0);
+        return dt >= new Date(now.getTime() - 5 * 60 * 1000);
+      })
+      .sort((a, b) => {
+        const da = new Date(a.date); const [ha,ma]=(a.time||"00:00").split(":").map(Number); da.setHours(ha||0,ma||0,0,0);
+        const db = new Date(b.date); const [hb,mb]=(b.time||"00:00").split(":").map(Number); db.setHours(hb||0,mb||0,0,0);
+        return da.getTime() - db.getTime();
+      })
+      .slice(0, 6);
+  }, [appointments]);
+
+  const lowStockProducts = useMemo(
+    () => products.filter((p) => p.stock <= 10).sort((a, b) => a.stock - b.stock).slice(0, 6),
+    [products]
+  );
+
+  const monthlyGoal = Number(shop?.monthly_revenue_goal || 0);
+  const monthRevenue = useMemo(
+    () => sales.filter((s) => s.createdAt >= monthStart && s.paymentStatus === "paid").reduce((sum, s) => sum + s.total, 0),
+    [sales, monthStart.getTime()]
+  );
+  const goalPercent = monthlyGoal > 0 ? Math.min((monthRevenue / monthlyGoal) * 100, 999) : 0;
+  const clientById = useMemo(() => new Map(clients.map((c) => [c.id, c])), [clients]);
   const activities = useMemo<Activity[]>(() => {
     const clientById = new Map(clients.map((client) => [client.id, client]));
     const items: Array<Activity & { timestamp: Date }> = [];
@@ -351,7 +467,6 @@ export function NewDashboard() {
       });
     }
 
-    const today = new Date();
     const todaysAppointments = appointments.filter(
       (appointment) =>
         appointment.status !== "cancelled" &&
@@ -501,6 +616,173 @@ export function NewDashboard() {
         </Card>
       </div>
 
+
+      {/* Professional dashboard insights */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <p className="text-sm text-muted-foreground">Today's Performance</p>
+                <p className="text-2xl font-bold mt-1">{formatMoney(todayRevenue)}</p>
+              </div>
+              <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center"><BadgeDollarSign className="w-6 h-6 text-primary" /></div>
+            </div>
+            <div className="space-y-1 text-xs text-muted-foreground">
+              <div className="flex justify-between"><span>Paid sales</span><span className="font-medium text-foreground">{todayPaidSales.length}</span></div>
+              <div className="flex justify-between"><span>Appointments today</span><span className="font-medium text-foreground">{todayAppointments.length}</span></div>
+              <div className="flex justify-between"><span>Completed</span><span className="font-medium text-foreground">{todayCompleted}</span></div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <p className="text-sm text-muted-foreground">Best Barber (this month)</p>
+                <p className="text-xl font-bold mt-1 truncate">{bestBarber?.name || "—"}</p>
+              </div>
+              <div className="w-12 h-12 rounded-full bg-yellow-500/10 flex items-center justify-center"><Trophy className="w-6 h-6 text-yellow-500" /></div>
+            </div>
+            {bestBarber ? (
+              <div className="space-y-1 text-xs text-muted-foreground">
+                <div className="flex justify-between"><span>Revenue</span><span className="font-medium text-foreground">{formatMoney(bestBarber.revenue)}</span></div>
+                <div className="flex justify-between"><span>Bookings</span><span className="font-medium text-foreground">{bestBarber.bookings}</span></div>
+              </div>
+            ) : <p className="text-xs text-muted-foreground">No barber sales/bookings yet.</p>}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <p className="text-sm text-muted-foreground">Customer Retention</p>
+                <p className="text-2xl font-bold mt-1">{retention.rate.toFixed(0)}%</p>
+              </div>
+              <div className="w-12 h-12 rounded-full bg-green-500/10 flex items-center justify-center"><UserCheck className="w-6 h-6 text-green-500" /></div>
+            </div>
+            <p className="text-xs text-muted-foreground">Returning clients: <span className="font-medium text-foreground">{retention.returning}</span> / {retention.total} visited clients</p>
+            <div className="mt-3 h-2 rounded-full bg-muted overflow-hidden"><div className="h-full bg-green-500 rounded-full" style={{ width: `${Math.min(retention.rate,100)}%` }} /></div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <p className="text-sm text-muted-foreground">Unpaid Transactions</p>
+                <p className="text-2xl font-bold mt-1">{formatMoney(unpaidTotal)}</p>
+              </div>
+              <div className="w-12 h-12 rounded-full bg-red-500/10 flex items-center justify-center"><AlertTriangle className="w-6 h-6 text-red-500" /></div>
+            </div>
+            <p className="text-xs text-muted-foreground">Uncollected sales: <span className="font-medium text-foreground">{unpaidSales.length}</span></p>
+            <p className="text-xs text-muted-foreground mt-1">Mark sales as Paid/Unpaid in POS.</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Target className="w-5 h-5 text-primary" />Monthly Goal</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-end justify-between gap-4 mb-3">
+              <div>
+                <p className="text-3xl font-bold">{formatMoney(monthRevenue)}</p>
+                <p className="text-sm text-muted-foreground">of {monthlyGoal > 0 ? formatMoney(monthlyGoal) : "no goal set"} this month</p>
+              </div>
+              <div className="text-right">
+                <p className="text-2xl font-bold text-primary">{monthlyGoal > 0 ? `${goalPercent.toFixed(0)}%` : "—"}</p>
+                <p className="text-xs text-muted-foreground">achieved</p>
+              </div>
+            </div>
+            <div className="h-3 rounded-full bg-muted overflow-hidden">
+              <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${monthlyGoal > 0 ? Math.min(goalPercent,100) : 0}%` }} />
+            </div>
+            {monthlyGoal <= 0 && <p className="text-xs text-muted-foreground mt-3">Set a monthly revenue goal in Settings to track progress.</p>}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Clock className="w-5 h-5 text-primary" />Peak Hours</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {peakHours.length > 0 ? (
+              <div className="space-y-3">
+                {peakHours.map((p) => {
+                  const max = peakHours[0].count || 1;
+                  return (
+                    <div key={p.hour} className="flex items-center gap-3">
+                      <div className="w-14 text-sm font-medium">{p.hour}</div>
+                      <div className="flex-1 h-2.5 rounded-full bg-muted overflow-hidden"><div className="h-full bg-primary/80 rounded-full" style={{ width: `${(p.count / max) * 100}%` }} /></div>
+                      <div className="w-16 text-xs text-muted-foreground text-right">{p.count} appt{p.count === 1 ? "" : "s"}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="py-8 text-center text-muted-foreground text-sm">No appointment data yet.</div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Calendar className="w-5 h-5 text-primary" />Upcoming Appointments</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {upcomingAppointments.length > 0 ? (
+              <div className="space-y-3">
+                {upcomingAppointments.map((appt) => {
+                  const client = clients.find((c) => c.id === appt.clientId);
+                  return (
+                    <div key={appt.id} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/30 border">
+                      <div className="min-w-0">
+                        <p className="font-medium text-sm truncate">{client?.name || "Client"}</p>
+                        <p className="text-xs text-muted-foreground">{appt.date.toLocaleDateString()} · {appt.time}</p>
+                      </div>
+                      <span className={`text-xs px-2 py-1 rounded-full capitalize ${appt.status === 'confirmed' ? 'bg-green-500/10 text-green-600' : 'bg-yellow-500/10 text-yellow-600'}`}>{appt.status}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="py-8 text-center text-muted-foreground text-sm">No upcoming appointments.</div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><AlertTriangle className="w-5 h-5 text-orange-500" />Low Stock Alert</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {lowStockProducts.length > 0 ? (
+              <div className="space-y-3">
+                {lowStockProducts.map((p) => (
+                  <div key={p.id} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/30 border">
+                    <div className="min-w-0">
+                      <p className="font-medium text-sm truncate">{p.name}</p>
+                      <p className="text-xs text-muted-foreground">{p.category || "Product"}</p>
+                    </div>
+                    <span className={`text-xs px-2 py-1 rounded-full font-medium ${p.stock === 0 ? 'bg-red-500/10 text-red-600' : 'bg-orange-500/10 text-orange-600'}`}>
+                      {p.stock === 0 ? 'Out of stock' : `${p.stock} left`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="py-8 text-center text-muted-foreground text-sm">Stock levels look good.</div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <ActivityFeed activities={activities} maxItems={5} />
         <NotificationPanel

@@ -46,6 +46,7 @@ export function POS() {
   const [selectedClient, setSelectedClient] = useState<string>("");
   const [selectedEmployee, setSelectedEmployee] = useState<string>("none");
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "card">("card");
+  const [paymentStatus, setPaymentStatus] = useState<"paid" | "unpaid">("paid");
   const [checkingOut, setCheckingOut] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<Sale | null>(null);
@@ -178,6 +179,7 @@ export function POS() {
       const sale = await salesService.createSale({
         clientId: selectedClient && selectedClient !== "walk-in" ? selectedClient : null,
         paymentMethod,
+        paymentStatus,
         items: cart.map((item) => ({
           type: item.type,
           id: item.id,
@@ -189,6 +191,7 @@ export function POS() {
       setReceipt(sale);
       setCart([]);
       setSelectedClient("");
+      setPaymentStatus("paid");
     } catch (error: any) {
       console.error("Checkout failed:", error);
       setNotice(error.message || "Could not record the sale.");
@@ -452,6 +455,10 @@ export function POS() {
               <CreditCard className="w-4 h-4 mr-2" />
               Card
             </Button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant={paymentStatus === "paid" ? "default" : "outline"} className="w-full" onClick={() => setPaymentStatus("paid")}>Paid</Button>
+            <Button variant={paymentStatus === "unpaid" ? "default" : "outline"} className="w-full" onClick={() => setPaymentStatus("unpaid")}>Unpaid</Button>
           </div>
 
           <Button
