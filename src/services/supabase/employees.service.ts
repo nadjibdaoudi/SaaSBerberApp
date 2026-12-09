@@ -13,6 +13,9 @@ export interface Employee {
   hireDate: Date;
   appointmentsCount: number;
   rating: number;
+  baseSalary: number;
+  commissionRateServices: number;
+  commissionRateProducts: number;
   schedule?: { [day: string]: { start: string; end: string; available: boolean } };
   createdAt?: Date;
   updatedAt?: Date;
@@ -31,6 +34,9 @@ function mapEmployee(row: DbRow): Employee {
     hireDate: parseDate(row.hire_date) ?? new Date(),
     appointmentsCount: Number(row.appointments_count ?? 0),
     rating: Number(row.rating ?? 0),
+    baseSalary: Number(row.base_salary ?? 0),
+    commissionRateServices: Number(row.commission_rate_services ?? 0),
+    commissionRateProducts: Number(row.commission_rate_products ?? 0),
     schedule: row.schedule ?? undefined,
     createdAt: parseDate(row.created_at),
     updatedAt: parseDate(row.updated_at),
@@ -49,6 +55,9 @@ function employeeToDb(input: Partial<Employee>): DbRow {
   if (input.hireDate !== undefined) row.hire_date = toDateOnly(input.hireDate);
   if (input.appointmentsCount !== undefined) row.appointments_count = input.appointmentsCount;
   if (input.rating !== undefined) row.rating = input.rating;
+  if (input.baseSalary !== undefined) row.base_salary = input.baseSalary;
+  if (input.commissionRateServices !== undefined) row.commission_rate_services = input.commissionRateServices;
+  if (input.commissionRateProducts !== undefined) row.commission_rate_products = input.commissionRateProducts;
   if (input.schedule !== undefined) row.schedule = input.schedule;
   return row;
 }

@@ -7,6 +7,7 @@ import { ClientsSupabase } from "../../components/ClientsSupabase";
 import { EmployeesSupabase } from "../../components/EmployeesSupabase";
 import { AppointmentsSupabase } from "../../components/AppointmentsSupabase";
 import { Reports } from "./Reports";
+import { Payroll } from "./Payroll";
 import { Pricing } from "./Pricing";
 import { Login } from "./Login";
 import { Register } from "./Register";
@@ -108,6 +109,8 @@ export function Layout() {
         return <Offers />;
       case "reports":
         return <Reports />;
+      case "payroll":
+        return <Payroll />;
       case "settings":
         return <Settings onNavigate={setCurrentPage} />;
       case "subscription":

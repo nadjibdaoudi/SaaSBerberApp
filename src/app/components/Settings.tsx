@@ -36,7 +36,7 @@ interface SettingsProps {
 
 export function Settings({ onNavigate }: SettingsProps) {
   const { profile, loading: profileLoading, updating: profileUpdating, error: profileError, updateProfile, fetchProfile } = useProfile();
-  const { shop, loading: shopLoading, saving: shopSaving, error: shopError, updateShop, fetchShop } = useShopContext();
+  const { shop, loading: shopLoading, saving: shopSaving, error: shopError, updateShop, createShop, fetchShop } = useShopContext();
 
   // Profile Form State
   const [fullName, setFullName] = useState("");
@@ -115,7 +115,7 @@ export function Settings({ onNavigate }: SettingsProps) {
     }
 
     try {
-      await updateShop({
+      const payload = {
         name: shopName.trim(),
         slug: shopSlug.trim() || undefined,
         phone: shopPhone.trim() || undefined,
@@ -126,12 +126,19 @@ export function Settings({ onNavigate }: SettingsProps) {
         currency: shopCurrency.trim() || "DZD",
         timezone: shopTimezone.trim() || "Africa/Algiers",
         logo_url: shopLogoUrl.trim() || undefined,
-      });
+      };
+
+      if (shop) {
+        await updateShop(payload);
+      } else {
+        await createShop(payload);
+      }
 
       setShopSaveSuccess(true);
       setTimeout(() => setShopSaveSuccess(false), 4000);
+      await fetchShop();
     } catch (err: any) {
-      setShopSaveError(err.message || "Failed to update shop details");
+      setShopSaveError(err.message || "Failed to save shop settings");
     }
   };
 
@@ -174,7 +181,7 @@ export function Settings({ onNavigate }: SettingsProps) {
     return name.slice(0, 2).toUpperCase();
   };
 
-  if ((profileLoading && !profile) || (shopLoading && !shop)) {
+  if (profileLoading && !profile && shopLoading && !shop) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -209,6 +216,15 @@ export function Settings({ onNavigate }: SettingsProps) {
           </Button>
         </div>
       </div>
+
+      {!shop && !shopLoading && (
+        <div className="flex items-center gap-3 p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400">
+          <AlertCircle className="w-5 h-5 flex-shrink-0" />
+          <div className="text-sm font-medium">
+            No shop is linked to this account yet. Enter your shop details below and save to create it.
+          </div>
+        </div>
+      )}
 
       <Tabs defaultValue="shop" className="space-y-6">
         <TabsList className="grid grid-cols-2 max-w-md">
