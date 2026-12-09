@@ -13,6 +13,7 @@ import { Search, ShoppingCart, Plus, Minus, Trash2, CreditCard, Banknote, CheckC
 import { productsService, Product } from "../../services/supabase/products.service";
 import { servicesService, Service } from "../../services/supabase/services.service";
 import { clientsService, Client } from "../../services/supabase/clients.service";
+import { employeesService, Employee } from "../../services/supabase/employees.service";
 import { salesService, Sale } from "../../services/supabase/sales.service";
 import { useShopContext } from "../../contexts/ShopContext";
 
@@ -25,6 +26,7 @@ interface CartItem {
   price: number;
   quantity: number;
   stock?: number;
+  employeeId?: string;
 }
 
 const TAX_RATE = 0.19; // Algerian standard VAT
@@ -34,6 +36,7 @@ export function POS() {
   const [products, setProducts] = useState<Product[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
+  const [employees, setEmployees] = useState<Employee[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -41,6 +44,7 @@ export function POS() {
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [selectedClient, setSelectedClient] = useState<string>("");
+  const [selectedEmployee, setSelectedEmployee] = useState<string>("none");
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "card">("card");
   const [checkingOut, setCheckingOut] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -71,11 +75,16 @@ export function POS() {
       onError(error);
       if (!error) setClients(data);
     });
+    const unsubEmployees = employeesService.subscribeToEmployees((data, error) => {
+      onError(error);
+      if (!error) setEmployees(data.filter((e) => e.status === "active"));
+    });
 
     return () => {
       unsubProducts();
       unsubServices();
       unsubClients();
+      unsubEmployees();
     };
   }, []);
 
@@ -96,7 +105,7 @@ export function POS() {
   );
 
   const addToCart = (item: Product | Service, type: CartItemType) => {
-    const existing = cart.find((i) => i.id === item.id && i.type === type);
+    const existing = cart.find((i) => i.id === item.id && i.type === type && (i.employeeId || "") === (selectedEmployee && selectedEmployee !== "none" ? selectedEmployee : ""));
     const stock = type === "product" ? (item as Product).stock : undefined;
 
     if (stock !== undefined && (existing?.quantity ?? 0) + 1 > stock) {
@@ -110,10 +119,12 @@ export function POS() {
         ? (item as Product).price * (1 - ((item as Product).discount || 0) / 100)
         : item.price;
 
+    const employeeId = selectedEmployee && selectedEmployee !== "none" ? selectedEmployee : undefined;
+
     if (existing) {
       setCart((prev) =>
         prev.map((i) =>
-          i.id === item.id && i.type === type ? { ...i, quantity: i.quantity + 1 } : i
+          i.id === item.id && i.type === type && (i.employeeId || "") === (employeeId || "") ? { ...i, quantity: i.quantity + 1 } : i
         )
       );
       return;
@@ -128,15 +139,16 @@ export function POS() {
         price,
         quantity: 1,
         stock,
+        employeeId,
       },
     ]);
   };
 
-  const updateQuantity = (id: string, type: CartItemType, delta: number) => {
+  const updateQuantity = (id: string, type: CartItemType, employeeId: string | undefined, delta: number) => {
     setCart((prev) =>
       prev
         .map((item) => {
-          if (item.id !== id || item.type !== type) return item;
+          if (!(item.id === id && item.type === type && (item.employeeId || "") === (employeeId || ""))) return item;
           const next = Math.max(0, item.quantity + delta);
           if (delta > 0 && item.stock !== undefined && next > item.stock) {
             setNotice(`Only ${item.stock} left in stock for ${item.name}.`);
@@ -148,8 +160,8 @@ export function POS() {
     );
   };
 
-  const removeFromCart = (id: string, type: CartItemType) => {
-    setCart((prev) => prev.filter((item) => !(item.id === id && item.type === type)));
+  const removeFromCart = (id: string, type: CartItemType, employeeId: string | undefined) => {
+    setCart((prev) => prev.filter((item) => !(item.id === id && item.type === type && (item.employeeId || "") === (employeeId || ""))));
   };
 
   const subtotal = cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
@@ -170,6 +182,7 @@ export function POS() {
           type: item.type,
           id: item.id,
           quantity: item.quantity,
+          employeeId: item.employeeId || null,
         })),
       });
 
@@ -324,6 +337,24 @@ export function POS() {
               </SelectContent>
             </Select>
           </div>
+          <div className="space-y-2 mt-3">
+            <Label className="text-xs text-muted-foreground uppercase tracking-wider">
+              Barber (for commission)
+            </Label>
+            <Select value={selectedEmployee} onValueChange={setSelectedEmployee}>
+              <SelectTrigger className="bg-background">
+                <SelectValue placeholder="No barber / unassigned" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No barber / unassigned</SelectItem>
+                {employees.map((e) => (
+                  <SelectItem key={e.id} value={e.id!}>
+                    {e.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </CardHeader>
 
         <Separator />
@@ -343,13 +374,13 @@ export function POS() {
                 >
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-sm truncate">{item.name}</p>
-                    <p className="text-muted-foreground text-xs capitalize">{item.type}</p>
+                    <p className="text-muted-foreground text-xs capitalize">{item.type}{item.employeeId ? ` • ${employees.find(e=>e.id===item.employeeId)?.name || 'Barber'}` : ''}</p>
                     <div className="mt-2 flex items-center gap-2">
                       <Button
                         variant="outline"
                         size="icon"
                         className="h-6 w-6 rounded-full"
-                        onClick={() => updateQuantity(item.id, item.type, -1)}
+                        onClick={() => updateQuantity(item.id, item.type, item.employeeId, -1)}
                       >
                         <Minus className="w-3 h-3" />
                       </Button>
@@ -358,7 +389,7 @@ export function POS() {
                         variant="outline"
                         size="icon"
                         className="h-6 w-6 rounded-full"
-                        onClick={() => updateQuantity(item.id, item.type, 1)}
+                        onClick={() => updateQuantity(item.id, item.type, item.employeeId, 1)}
                       >
                         <Plus className="w-3 h-3" />
                       </Button>
@@ -370,7 +401,7 @@ export function POS() {
                       variant="ghost"
                       size="icon"
                       className="h-6 w-6 text-red-500 hover:text-red-600 hover:bg-red-50"
-                      onClick={() => removeFromCart(item.id, item.type)}
+                      onClick={() => removeFromCart(item.id, item.type, item.employeeId)}
                     >
                       <Trash2 className="w-3 h-3" />
                     </Button>

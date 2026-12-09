@@ -135,6 +135,16 @@ export function EmployeesSupabase() {
       ),
     },
     {
+      key: "commission",
+      label: "Commission",
+      render: (employee) => (
+        <div className="text-xs text-muted-foreground">
+          <div>Svc: <span className="font-medium text-foreground">{employee.commissionRateServices || 0}%</span></div>
+          <div>Prod: <span className="font-medium text-foreground">{employee.commissionRateProducts || 0}%</span></div>
+        </div>
+      ),
+    },
+    {
       key: "status",
       label: "Status",
       render: (employee) => {
@@ -221,6 +231,9 @@ export function EmployeesSupabase() {
           hireDate: formData.hireDate || new Date(),
           appointmentsCount: 0,
           rating: 0,
+          baseSalary: Number(formData.baseSalary || 0),
+          commissionRateServices: Number(formData.commissionRateServices || 0),
+          commissionRateProducts: Number(formData.commissionRateProducts || 0),
         });
         showToast("Employee added successfully", "success");
       }
@@ -237,7 +250,7 @@ export function EmployeesSupabase() {
 
   const openAddModal = () => {
     setEditingEmployee(null);
-    setFormData({ serviceIds: [], specialties: [], status: "active" });
+    setFormData({ serviceIds: [], specialties: [], status: "active", baseSalary: 0, commissionRateServices: 0, commissionRateProducts: 0, rating: 0 });
     setIsModalOpen(true);
   };
 
@@ -406,6 +419,21 @@ export function EmployeesSupabase() {
                 <SelectItem value="inactive">Inactive</SelectItem>
               </SelectContent>
             </Select>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="baseSalary">Base Salary (monthly)</Label>
+              <Input id="baseSalary" type="number" min="0" step="0.01" value={formData.baseSalary ?? 0} onChange={(e) => setFormData({ ...formData, baseSalary: parseFloat(e.target.value) || 0 })} disabled={submitting} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="commissionRateServices">Service Commission %</Label>
+              <Input id="commissionRateServices" type="number" min="0" max="100" step="0.01" value={formData.commissionRateServices ?? 0} onChange={(e) => setFormData({ ...formData, commissionRateServices: parseFloat(e.target.value) || 0 })} disabled={submitting} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="commissionRateProducts">Product Commission %</Label>
+              <Input id="commissionRateProducts" type="number" min="0" max="100" step="0.01" value={formData.commissionRateProducts ?? 0} onChange={(e) => setFormData({ ...formData, commissionRateProducts: parseFloat(e.target.value) || 0 })} disabled={submitting} />
+            </div>
           </div>
 
           <div className="space-y-2">

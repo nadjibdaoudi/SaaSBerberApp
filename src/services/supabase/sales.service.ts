@@ -8,10 +8,12 @@ export interface SaleItem {
   saleId: string;
   serviceId?: string;
   productId?: string;
+  employeeId?: string;
   name: string;
   unitPrice: number;
   quantity: number;
   lineTotal: number;
+  commissionAmount: number;
 }
 
 export interface Sale {
@@ -28,7 +30,7 @@ export interface Sale {
 export interface CreateSaleInput {
   clientId?: string | null;
   paymentMethod: PaymentMethod;
-  items: Array<{ type: "service" | "product"; id: string; quantity: number }>;
+  items: Array<{ type: "service" | "product"; id: string; quantity: number; employeeId?: string | null }>;
 }
 
 function mapSaleItem(row: DbRow): SaleItem {
@@ -37,10 +39,12 @@ function mapSaleItem(row: DbRow): SaleItem {
     saleId: row.sale_id,
     serviceId: row.service_id ?? undefined,
     productId: row.product_id ?? undefined,
+    employeeId: row.employee_id ?? undefined,
     name: row.name ?? "",
     unitPrice: Number(row.unit_price ?? 0),
     quantity: Number(row.quantity ?? 0),
     lineTotal: Number(row.line_total ?? 0),
+    commissionAmount: Number(row.commission_amount ?? 0),
   };
 }
 
@@ -71,7 +75,12 @@ export const salesService = {
     const { data, error } = await supabase.rpc("create_sale", {
       p_client_id: input.clientId || null,
       p_payment_method: input.paymentMethod,
-      p_items: input.items,
+      p_items: input.items.map((item) => ({
+        type: item.type,
+        id: item.id,
+        quantity: item.quantity,
+        employee_id: item.employeeId || null,
+      })),
     });
 
     if (error) throw dbError(error, "Could not record the sale");

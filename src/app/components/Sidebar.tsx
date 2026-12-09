@@ -18,6 +18,7 @@ import {
   TrendingDown,
   Tag,
   BarChart3,
+  Wallet,
   Scissors,
   ChevronLeft,
   ChevronRight
@@ -138,6 +139,12 @@ export function Sidebar({ currentPage, onPageChange }: SidebarProps) {
           name: "Reports",
           icon: BarChart3,
           description: "Analytics & insights"
+        },
+        {
+          id: "payroll",
+          name: "Payroll",
+          icon: Wallet,
+          description: "Salaries & commissions"
         }
       ]
     },
