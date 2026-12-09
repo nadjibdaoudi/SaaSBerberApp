@@ -151,6 +151,20 @@ export function NewDashboard() {
     void load();
   }, [load]);
 
+  // Keep bookings/clients live so website bookings appear without a reload.
+  useEffect(() => {
+    const unsubscribeAppointments = appointmentsService.subscribeToAppointments((rows, err) => {
+      if (!err) setAppointments(rows);
+    });
+    const unsubscribeClients = clientsService.subscribeToClients((rows, err) => {
+      if (!err) setClients(rows);
+    });
+    return () => {
+      unsubscribeAppointments();
+      unsubscribeClients();
+    };
+  }, []);
+
   const stats = useMemo(() => {
     const now = new Date();
     const currentStart = startOfMonth(now);
@@ -746,6 +760,11 @@ export function NewDashboard() {
                       <div className="min-w-0">
                         <p className="font-medium text-sm truncate">{client?.name || "Client"}</p>
                         <p className="text-xs text-muted-foreground">{appt.date.toLocaleDateString()} · {appt.time}</p>
+                        {appt.notes?.includes("Online booking") ? (
+                          <span className="inline-block mt-1 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                            Website booking
+                          </span>
+                        ) : null}
                       </div>
                       <span className={`text-xs px-2 py-1 rounded-full capitalize ${appt.status === 'confirmed' ? 'bg-green-500/10 text-green-600' : 'bg-yellow-500/10 text-yellow-600'}`}>{appt.status}</span>
                     </div>

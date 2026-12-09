@@ -42,13 +42,14 @@ export async function resolveShop(supabase, slug) {
   if (slug) {
     const { data, error } = await supabase.from('shops').select('id,name,slug,currency,timezone').eq('slug', slug).maybeSingle();
     if (error) throw error;
-    if (data) return data;
+    if (!data) throw new Error(`Shop not found for slug "${slug}".`);
+    return data;
   }
-  // fallback: single-shop setups
+  // fallback: single-shop setups only
   const { data, error } = await supabase.from('shops').select('id,name,slug,currency,timezone').order('created_at', { ascending: true }).limit(2);
   if (error) throw error;
   if (!data || data.length === 0) throw new Error('No shop found.');
-  if (data.length > 1 && !slug) throw new Error('shop slug is required.');
+  if (data.length > 1) throw new Error('shop slug is required.');
   return data[0];
 }
 
