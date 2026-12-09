@@ -16,10 +16,13 @@ export interface SaleItem {
   commissionAmount: number;
 }
 
+export type PaymentStatus = "paid" | "unpaid" | "partial";
+
 export interface Sale {
   id: string;
   clientId?: string;
   paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
   subtotal: number;
   tax: number;
   total: number;
@@ -30,6 +33,7 @@ export interface Sale {
 export interface CreateSaleInput {
   clientId?: string | null;
   paymentMethod: PaymentMethod;
+  paymentStatus?: PaymentStatus;
   items: Array<{ type: "service" | "product"; id: string; quantity: number; employeeId?: string | null }>;
 }
 
@@ -53,6 +57,7 @@ function mapSale(row: DbRow): Sale {
     id: row.id,
     clientId: row.client_id ?? undefined,
     paymentMethod: row.payment_method ?? "cash",
+    paymentStatus: (row.payment_status ?? "paid") as PaymentStatus,
     subtotal: Number(row.subtotal ?? 0),
     tax: Number(row.tax ?? 0),
     total: Number(row.total ?? 0),
@@ -81,6 +86,7 @@ export const salesService = {
         quantity: item.quantity,
         employee_id: item.employeeId || null,
       })),
+      p_payment_status: input.paymentStatus || "paid",
     });
 
     if (error) throw dbError(error, "Could not record the sale");

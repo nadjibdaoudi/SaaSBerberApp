@@ -54,6 +54,7 @@ export function Settings({ onNavigate }: SettingsProps) {
   const [shopCountry, setShopCountry] = useState("");
   const [shopCurrency, setShopCurrency] = useState("DZD");
   const [shopTimezone, setShopTimezone] = useState("Africa/Algiers");
+  const [shopMonthlyGoal, setShopMonthlyGoal] = useState("0");
   const [shopLogoUrl, setShopLogoUrl] = useState("");
   const [shopSaveSuccess, setShopSaveSuccess] = useState(false);
   const [shopSaveError, setShopSaveError] = useState<string | null>(null);
@@ -78,6 +79,7 @@ export function Settings({ onNavigate }: SettingsProps) {
       setShopCountry(shop.country || "Algeria");
       setShopCurrency(shop.currency || "DZD");
       setShopTimezone(shop.timezone || "Africa/Algiers");
+      setShopMonthlyGoal(String(shop.monthly_revenue_goal ?? 0));
       setShopLogoUrl(shop.logo_url || "");
     }
   }, [shop]);
@@ -125,6 +127,7 @@ export function Settings({ onNavigate }: SettingsProps) {
         country: shopCountry.trim() || undefined,
         currency: shopCurrency.trim() || "DZD",
         timezone: shopTimezone.trim() || "Africa/Algiers",
+        monthly_revenue_goal: Number(shopMonthlyGoal || 0),
         logo_url: shopLogoUrl.trim() || undefined,
       };
 
