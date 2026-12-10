@@ -36,7 +36,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailNotice, setEmailNotice] = useState<string | null>(null);
 
-  const handleOAuthSignIn = async (providerName: "Google" | "Apple" | "Microsoft") => {
+  const handleOAuthSignIn = async (providerName: "Google" | "Facebook") => {
     setErrorMsg(null);
 
     if (!supabase) {
@@ -45,9 +45,8 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
       return;
     }
 
-    let provider: "google" | "apple" | "azure" = "google";
-    if (providerName === "Apple") provider = "apple";
-    if (providerName === "Microsoft") provider = "azure";
+    let provider: "google" | "facebook" = "google";
+    if (providerName === "Facebook") provider = "facebook";
 
     try {
       setLoadingProvider(providerName);
@@ -281,47 +280,29 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                     <span>Continue with Google</span>
                   </Button>
 
-                  {/* Apple */}
+                  {/* Facebook */}
                   <Button
                     type="button"
                     variant="outline"
                     disabled={!!loadingProvider}
-                    onClick={() => handleOAuthSignIn("Apple")}
+                    onClick={() => handleOAuthSignIn("Facebook")}
                     className="w-full h-12 bg-slate-800/60 hover:bg-slate-800 border-emerald-500/25 hover:border-emerald-500/50 text-white font-medium shadow-sm transition-all flex items-center justify-center gap-3 rounded-xl"
                   >
-                    {loadingProvider === "Apple" ? (
-                      <Loader2 className="w-5 h-5 animate-spin text-emerald-400" />
-                    ) : (
-                      <svg className="w-5 h-5 fill-current flex-shrink-0" viewBox="0 0 24 24">
-                        <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.87c.66-.82 1.11-1.96.99-3.1-.96.04-2.13.64-2.82 1.46-.61.72-1.15 1.88-1.01 2.99 1.07.08 2.18-.53 2.84-1.35z" />
-                      </svg>
-                    )}
-                    <span>Continue with Apple</span>
-                  </Button>
-
-                  {/* Microsoft */}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={!!loadingProvider}
-                    onClick={() => handleOAuthSignIn("Microsoft")}
-                    className="w-full h-12 bg-slate-800/60 hover:bg-slate-800 border-emerald-500/25 hover:border-emerald-500/50 text-white font-medium shadow-sm transition-all flex items-center justify-center gap-3 rounded-xl"
-                  >
-                    {loadingProvider === "Microsoft" ? (
+                    {loadingProvider === "Facebook" ? (
                       <Loader2 className="w-5 h-5 animate-spin text-emerald-400" />
                     ) : (
                       <svg className="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24">
-                        <path fill="#F25022" d="M1 1h10v10H1z" />
-                        <path fill="#7FBA00" d="M13 1h10v10H13z" />
-                        <path fill="#00A4EF" d="M1 13h10v10H1z" />
-                        <path fill="#FFB900" d="M13 13h10v10H13z" />
+                        <path
+                          fill="#1877F2"
+                          d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.09 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.69 4.53-4.69 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.96.93-1.96 1.89v2.25h3.33l-.53 3.49h-2.8V24C19.61 23.09 24 18.1 24 12.07z"
+                        />
                       </svg>
                     )}
-                    <span>Continue with Microsoft</span>
+                    <span>Continue with Facebook</span>
                   </Button>
                 </div>
 
-                {/* Email / password fallback (social providers need setup) */}
+                {/* Email / password fallback */}
                 <div className="relative py-1">
                   <div className="absolute inset-0 flex items-center" aria-hidden="true">
                     <div className="w-full border-t border-emerald-500/15" />
@@ -694,7 +675,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                   </p>
                   <h4 className="font-semibold text-white pt-2">1. Information We Collect</h4>
                   <p>
-                    When you sign in via OAuth (Google, Apple, or Microsoft), we receive basic profile information (such as your name and email address) to authenticate your identity.
+                    When you sign in via OAuth (Google or Facebook), we receive basic profile information (such as your name and email address) to authenticate your identity.
                   </p>
                   <h4 className="font-semibold text-white pt-2">2. Data Security & Storage</h4>
                   <p>
