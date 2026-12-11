@@ -16,7 +16,7 @@ export interface Employee {
   baseSalary: number;
   commissionRateServices: number;
   commissionRateProducts: number;
-  schedule?: { [day: string]: { start: string; end: string; available: boolean } };
+  schedule?: { [day: string]: { start: string; end: string; available: boolean } } | null;
   createdAt?: Date;
   updatedAt?: Date;
 }

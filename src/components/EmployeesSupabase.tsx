@@ -12,6 +12,25 @@ import { servicesService, Service } from "../services/supabase/services.service"
 import { useToast } from "../hooks/useToast";
 import { ToastContainer } from "./ToastContainer";
 
+const SCHEDULE_DAYS = [
+  { value: 0, label: "Sun" },
+  { value: 1, label: "Mon" },
+  { value: 2, label: "Tue" },
+  { value: 3, label: "Wed" },
+  { value: 4, label: "Thu" },
+  { value: 5, label: "Fri" },
+  { value: 6, label: "Sat" },
+];
+
+function defaultSchedule() {
+  return Object.fromEntries(
+    SCHEDULE_DAYS.map((day) => [
+      String(day.value),
+      { start: "09:00", end: "19:00", available: true },
+    ])
+  );
+}
+
 export function EmployeesSupabase() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [services, setServices] = useState<Service[]>([]);
@@ -234,6 +253,7 @@ export function EmployeesSupabase() {
           baseSalary: Number(formData.baseSalary || 0),
           commissionRateServices: Number(formData.commissionRateServices || 0),
           commissionRateProducts: Number(formData.commissionRateProducts || 0),
+          schedule: formData.schedule,
         });
         showToast("Employee added successfully", "success");
       }
@@ -261,6 +281,26 @@ export function EmployeesSupabase() {
       serviceIds: current.includes(serviceId)
         ? current.filter((id) => id !== serviceId)
         : [...current, serviceId],
+    });
+  };
+
+  const updateScheduleDay = (
+    day: number,
+    patch: { start?: string; end?: string; available?: boolean }
+  ) => {
+    setFormData((previous) => {
+      const current = previous.schedule ?? defaultSchedule();
+      const key = String(day);
+      return {
+        ...previous,
+        schedule: {
+          ...current,
+          [key]: {
+            ...(current[key] ?? { start: "09:00", end: "19:00", available: true }),
+            ...patch,
+          },
+        },
+      };
     });
   };
 
@@ -419,6 +459,93 @@ export function EmployeesSupabase() {
                 <SelectItem value="inactive">Inactive</SelectItem>
               </SelectContent>
             </Select>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <Label>Work schedule</Label>
+              {formData.schedule ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setFormData({ ...formData, schedule: null })}
+                  disabled={submitting}
+                >
+                  Use shop hours
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setFormData({ ...formData, schedule: defaultSchedule() })}
+                  disabled={submitting}
+                >
+                  Set custom hours
+                </Button>
+              )}
+            </div>
+
+            {formData.schedule ? (
+              <div className="space-y-2 p-3 border rounded-lg">
+                {SCHEDULE_DAYS.map((day) => {
+                  const entry = formData.schedule?.[String(day.value)] ?? {
+                    start: "09:00",
+                    end: "19:00",
+                    available: false,
+                  };
+                  return (
+                    <div
+                      key={day.value}
+                      className="grid grid-cols-[44px_1fr_1fr_auto] items-center gap-2"
+                    >
+                      <span className="text-xs font-medium text-muted-foreground">
+                        {day.label}
+                      </span>
+                      <Input
+                        type="time"
+                        aria-label={`${day.label} start`}
+                        value={entry.start}
+                        onChange={(e) =>
+                          updateScheduleDay(day.value, { start: e.target.value })
+                        }
+                        disabled={submitting || !entry.available}
+                        className="h-9"
+                      />
+                      <Input
+                        type="time"
+                        aria-label={`${day.label} end`}
+                        value={entry.end}
+                        onChange={(e) =>
+                          updateScheduleDay(day.value, { end: e.target.value })
+                        }
+                        disabled={submitting || !entry.available}
+                        className="h-9"
+                      />
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() =>
+                          updateScheduleDay(day.value, { available: !entry.available })
+                        }
+                        className={`px-3 py-1.5 rounded-md border text-xs font-medium transition-colors ${
+                          entry.available
+                            ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                            : "border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400"
+                        }`}
+                      >
+                        {entry.available ? "On" : "Off"}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                This employee follows the shop opening hours from Settings.
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

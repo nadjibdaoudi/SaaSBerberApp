@@ -1,11 +1,106 @@
 import { cors, getAdminClient, getShopSlug, json, readJson, resolveShop, to24h } from './_supabase.js';
+import {
+  filterServiceEmployees,
+  fitsWorkingDay,
+  getEmployeeDayHours,
+  getShopDayHours,
+  intervalsOverlap,
+  isPastSlot,
+  minutesOf,
+} from './_availability.js';
 
-function clean(v) { return String(v ?? '').trim(); }
+function clean(value) {
+  return String(value ?? '').trim();
+}
+
+function referenceFor(id) {
+  return `CB-${String(id || '').replace(/[^a-zA-Z0-9]/g, '').slice(-6).toUpperCase()}`;
+}
+
+function isOverlapError(error) {
+  const code = error?.code;
+  const message = String(error?.message || '').toLowerCase();
+  return code === '23P01' || code === '23505' || message.includes('overlap') || message.includes('duplicate');
+}
+
+function appointmentBlocks(appointments, employeeId, time, duration) {
+  const start = minutesOf(time);
+  if (start === null) return true;
+
+  return appointments.some((appointment) => {
+    if (employeeId && appointment.employee_id !== employeeId) return false;
+    const otherStart = minutesOf(appointment.time);
+    if (otherStart === null) return false;
+    return intervalsOverlap(
+      start,
+      duration,
+      otherStart,
+      Math.max(1, Number(appointment.duration) || 30)
+    );
+  });
+}
+
+async function cancelBooking(supabase, shop, req, body) {
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  const id = clean(url.searchParams.get('id') || body.id || body.appointmentId || body.bookingId);
+  const reference = clean(
+    url.searchParams.get('reference') ||
+      url.searchParams.get('referenceCode') ||
+      body.reference ||
+      body.referenceCode
+  );
+
+  if (!id) return { status: 400, body: { error: 'id is required' } };
+
+  const { data: appointment, error } = await supabase
+    .from('appointments')
+    .select('id,status,date,time,client_id,employee_id')
+    .eq('id', id)
+    .eq('shop_id', shop.id)
+    .maybeSingle();
+  if (error) throw error;
+
+  if (!appointment) {
+    return { status: 404, body: { error: 'Booking not found for this shop' } };
+  }
+
+  if (reference && reference.toUpperCase() !== referenceFor(appointment.id)) {
+    return { status: 403, body: { error: 'Booking reference does not match' } };
+  }
+
+  if (appointment.status === 'cancelled') {
+    return { status: 200, body: { ok: true, id: appointment.id, status: 'cancelled', alreadyCancelled: true } };
+  }
+
+  if (appointment.status === 'completed') {
+    return { status: 400, body: { error: 'A completed appointment cannot be cancelled online' } };
+  }
+
+  const { error: updateError } = await supabase
+    .from('appointments')
+    .update({ status: 'cancelled' })
+    .eq('id', appointment.id)
+    .eq('shop_id', shop.id);
+  if (updateError) throw updateError;
+
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      id: appointment.id,
+      status: 'cancelled',
+      shop: { id: shop.id, name: shop.name, slug: shop.slug },
+    },
+  };
+}
 
 export default async function handler(req, res) {
   cors(res);
   if (req.method === 'OPTIONS') return res.status(200).end();
-  if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
+
+  if (req.method !== 'POST' && req.method !== 'DELETE') {
+    return json(res, 405, { error: 'Method not allowed' });
+  }
 
   try {
     const supabase = getAdminClient();
@@ -13,12 +108,16 @@ export default async function handler(req, res) {
     const slug = clean(body.shopSlug || body.shop || getShopSlug(req));
     const shop = await resolveShop(supabase, slug);
 
+    if (req.method === 'DELETE') {
+      const result = await cancelBooking(supabase, shop, req, body);
+      return json(res, result.status, result.body);
+    }
+
     const serviceId = clean(body.serviceId || body.service_id);
     const barberId = clean(body.barberId || body.employee_id || body.employeeId);
     const date = clean(body.date || body.dateIso); // YYYY-MM-DD
     const time = to24h(body.time || body.timeSlot);
-    const durationMinutes = Number(body.durationMinutes || body.duration || 30);
-    const priceFromBody = body.price !== undefined ? Number(body.price) : undefined;
+    const requestedDuration = Number(body.durationMinutes || body.duration || 0);
 
     const customer = body.customer && typeof body.customer === 'object' ? body.customer : {};
     const customerName = clean(customer.name || body.customerName || body.name);
@@ -27,32 +126,100 @@ export default async function handler(req, res) {
     const notes = clean(body.notes);
 
     if (!serviceId) return json(res, 400, { error: 'serviceId is required' });
-    if (!date) return json(res, 400, { error: 'date is required (YYYY-MM-DD)' });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json(res, 400, { error: 'date is required (YYYY-MM-DD)' });
     if (!time) return json(res, 400, { error: 'time is required' });
     if (!customerName) return json(res, 400, { error: 'customer name is required' });
 
-    // Validate service belongs to shop
+    // Service is the source of truth for name, price and duration.
     const { data: service, error: serviceErr } = await supabase
       .from('services')
-      .select('id,name,price,duration,active')
+      .select('id,name,price,duration,employee_ids,active')
       .eq('id', serviceId)
       .eq('shop_id', shop.id)
       .maybeSingle();
     if (serviceErr) throw serviceErr;
-    if (!service || service.active === false) return json(res, 400, { error: 'Service not found for this shop' });
+    if (!service || service.active === false) {
+      return json(res, 400, { error: 'Service not found for this shop' });
+    }
 
-    // Validate barber if provided
-    let employeeId = null;
+    const duration = Math.max(1, Number(service.duration) || requestedDuration || 30);
+
+    const shopDay = getShopDayHours(shop, date);
+    if (shopDay.closed) {
+      return json(res, 400, { error: 'The shop is closed on this day' });
+    }
+    if (!fitsWorkingDay(shopDay, time, duration)) {
+      return json(res, 400, {
+        error: `This time does not fit the shop's opening hours (${shopDay.open} - ${shopDay.close}) for a ${duration}-minute service.`,
+      });
+    }
+    if (isPastSlot(date, time, shop)) {
+      return json(res, 400, { error: 'This time is in the past. Please choose another slot.' });
+    }
+
+    const { data: employeeRows, error: employeeErr } = await supabase
+      .from('employees')
+      .select('id,name,status,service_ids,schedule')
+      .eq('shop_id', shop.id)
+      .eq('status', 'active')
+      .order('name', { ascending: true });
+    if (employeeErr) throw employeeErr;
+
+    const employees = filterServiceEmployees(employeeRows || [], service);
+    let employee = null;
+
     if (barberId) {
-      const { data: emp, error: empErr } = await supabase
-        .from('employees')
-        .select('id,name,status')
-        .eq('id', barberId)
-        .eq('shop_id', shop.id)
-        .maybeSingle();
-      if (empErr) throw empErr;
-      if (!emp) return json(res, 400, { error: 'Barber not found for this shop' });
-      employeeId = emp.id;
+      employee = employees.find((row) => row.id === barberId) || null;
+      if (!employee) {
+        return json(res, 400, { error: 'Barber not found or not assigned to this service' });
+      }
+    }
+
+    const { data: appointmentRows, error: appointmentErr } = await supabase
+      .from('appointments')
+      .select('time,duration,employee_id,status')
+      .eq('shop_id', shop.id)
+      .eq('date', date)
+      .neq('status', 'cancelled');
+    if (appointmentErr) throw appointmentErr;
+
+    const appointments = (appointmentRows || []).map((row) => ({
+      time: String(row.time || '').slice(0, 5),
+      duration: Number(row.duration || 30),
+      employee_id: row.employee_id,
+    }));
+
+    if (!employee) {
+      // "Any available barber": pick the first qualified barber who is on
+      // schedule and free for the whole service duration.
+      const candidates = employees.filter((candidate) => {
+        const day = getEmployeeDayHours(candidate, date, shopDay);
+        if (!fitsWorkingDay(day, time, duration)) return false;
+        return !appointmentBlocks(appointments, candidate.id, time, duration);
+      });
+      employee = candidates[0] || null;
+
+      if (!employee && employees.length > 0) {
+        return json(res, 409, {
+          error: 'No barber is available for this time. Please choose another slot.',
+        });
+      }
+    } else {
+      const day = getEmployeeDayHours(employee, date, shopDay);
+      if (!fitsWorkingDay(day, time, duration)) {
+        return json(res, 409, {
+          error: 'This barber is not available at this time. Please choose another slot.',
+        });
+      }
+      if (appointmentBlocks(appointments, employee.id, time, duration)) {
+        return json(res, 409, {
+          error: 'This time overlaps another booking for the barber. Please choose another time.',
+        });
+      }
+    }
+
+    if (!employee && appointmentBlocks(appointments, null, time, duration)) {
+      return json(res, 409, { error: 'This time is already booked. Please choose another time.' });
     }
 
     // Find or create client by phone/email/name within same shop
@@ -84,23 +251,6 @@ export default async function handler(req, res) {
       clientId = createdClient.id;
     }
 
-    // Prevent double-booking same barber slot
-    if (employeeId) {
-      const { data: conflict, error: confErr } = await supabase
-        .from('appointments')
-        .select('id')
-        .eq('shop_id', shop.id)
-        .eq('employee_id', employeeId)
-        .eq('date', date)
-        .eq('time', time)
-        .neq('status', 'cancelled')
-        .limit(1);
-      if (confErr) throw confErr;
-      if (conflict && conflict.length) {
-        return json(res, 409, { error: 'This time slot is already booked. Please choose another time.' });
-      }
-    }
-
     const noteParts = [
       'Online booking (website)',
       customerName ? `Client: ${customerName}` : null,
@@ -115,29 +265,41 @@ export default async function handler(req, res) {
         shop_id: shop.id,
         client_id: clientId,
         service_id: service.id,
-        employee_id: employeeId,
+        employee_id: employee?.id || null,
         date,
         time,
-        duration: Number.isFinite(durationMinutes) && durationMinutes > 0 ? Math.round(durationMinutes) : Number(service.duration || 30),
+        duration,
         status: 'pending',
-        price: Number.isFinite(priceFromBody) ? priceFromBody : Number(service.price || 0),
+        price: Number(service.price || 0),
         notes: noteParts.join(' | '),
       })
-      .select('id,date,time,status,client_id,service_id,employee_id')
+      .select('id,date,time,status,duration,client_id,service_id,employee_id')
       .single();
 
-    if (aErr) throw aErr;
+    if (aErr) {
+      if (isOverlapError(aErr)) {
+        return json(res, 409, {
+          error: 'This time overlaps another booking. Please choose another time.',
+        });
+      }
+      throw aErr;
+    }
 
     return json(res, 201, {
       ok: true,
       id: appt.id,
       appointmentId: appt.id,
-      referenceCode: `CB-${String(appt.id).replace(/[^a-zA-Z0-9]/g,'').slice(-6).toUpperCase()}`,
+      referenceCode: referenceFor(appt.id),
       status: appt.status,
+      duration: appt.duration,
+      barberName: employee?.name || null,
       shop: { id: shop.id, name: shop.name, slug: shop.slug },
       message: 'Booking created and visible in SaaS dashboard.',
     });
   } catch (err) {
+    if (isOverlapError(err)) {
+      return json(res, 409, { error: 'This time overlaps another booking. Please choose another time.' });
+    }
     return json(res, 400, { error: err.message || 'Failed to create booking' });
   }
 }
