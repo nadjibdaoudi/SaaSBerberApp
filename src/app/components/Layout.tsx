@@ -18,6 +18,7 @@ import { Offers } from "./Offers";
 import { Settings } from "./Settings";
 import { Subscription } from "./Subscription";
 import { ShopSetup } from "./ShopSetup";
+import { ResetPassword } from "./ResetPassword";
 import { supabase } from "../../lib/supabase";
 import { useShopContext } from "../../contexts/ShopContext";
 import { Loader2 } from "lucide-react";
@@ -25,6 +26,9 @@ import { Loader2 } from "lucide-react";
 export function Layout() {
   const [currentPage, setCurrentPage] = useState("login");
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const [isRecovery, setIsRecovery] = useState(
+    () => typeof window !== "undefined" && window.location.hash.includes("type=recovery")
+  );
   const { shop, loading: shopLoading, fetchShop } = useShopContext();
 
   useEffect(() => {
@@ -42,7 +46,10 @@ export function Layout() {
     // Listen for auth changes (such as login, register, logout, OAuth redirect)
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setIsRecovery(true);
+      }
       const isAuth = !!session;
       setIsAuthenticated(isAuth);
       if (isAuth) {
@@ -59,6 +66,21 @@ export function Layout() {
 
   const authPages = ["login", "register", "pricing"];
   const isAuthRoute = authPages.includes(currentPage);
+
+  if (isRecovery) {
+    return (
+      <ResetPassword
+        onDone={() => {
+          setIsRecovery(false);
+          setCurrentPage("dashboard");
+        }}
+        onCancel={() => {
+          setIsRecovery(false);
+          setCurrentPage("login");
+        }}
+      />
+    );
+  }
 
   // If user is authenticated, not on login/register/pricing, but has no shop yet
   if (isAuthenticated && !isAuthRoute) {

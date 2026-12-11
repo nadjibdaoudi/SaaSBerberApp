@@ -25,7 +25,7 @@ interface LoginProps {
 }
 
 export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
-  const [mode, setMode] = useState<"signin" | "signup">(initialMode);
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">(initialMode);
   const [loadingProvider, setLoadingProvider] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isContactOpen, setIsContactOpen] = useState(false);
@@ -81,6 +81,24 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
       setErrorMsg("Please enter a valid email address.");
       return;
     }
+    if (mode === "forgot") {
+      try {
+        setEmailBusy(true);
+        const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
+          redirectTo: window.location.origin,
+        });
+        if (error) throw error;
+        setEmailNotice(
+          "If this email is registered, a reset link is on its way. Check your inbox and spam folder."
+        );
+      } catch (error: any) {
+        setErrorMsg(error?.message || "Could not send the reset email.");
+      } finally {
+        setEmailBusy(false);
+      }
+      return;
+    }
+
     if (password.length < 6) {
       setErrorMsg("The password must be at least 6 characters long.");
       return;
@@ -219,20 +237,31 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                         <Lock className="w-3.5 h-3.5" />
                         <span>Secure Sign In</span>
                       </>
-                    ) : (
+                    ) : mode === "signup" ? (
                       <>
                         <UserPlus className="w-3.5 h-3.5" />
                         <span>New Business Account</span>
                       </>
+                    ) : (
+                      <>
+                        <Mail className="w-3.5 h-3.5" />
+                        <span>Password Recovery</span>
+                      </>
                     )}
                   </div>
                   <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-                    {mode === "signin" ? "Welcome to Barber Hub" : "Create Your Account"}
+                    {mode === "signin"
+                      ? "Welcome to Barber Hub"
+                      : mode === "signup"
+                        ? "Create Your Account"
+                        : "Reset your password"}
                   </h1>
                   <p className="text-sm text-emerald-200/70">
                     {mode === "signin"
                       ? "Sign in to manage your appointments, staff, and barbershop operations."
-                      : "Sign up with your preferred provider to set up your business profile."}
+                      : mode === "signup"
+                        ? "Sign up with your preferred provider to set up your business profile."
+                        : "Enter the email linked to your account and we will send you a secure reset link."}
                   </p>
                 </div>
 
@@ -245,6 +274,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                 )}
 
                 {/* Social Sign-In Buttons */}
+                {mode !== "forgot" && (
                 <div className="space-y-3 pt-2">
                   
                   {/* Google */}
@@ -301,8 +331,10 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                     <span>Continue with Facebook</span>
                   </Button>
                 </div>
+                )}
 
                 {/* Email / password fallback */}
+                {mode !== "forgot" && (
                 <div className="relative py-1">
                   <div className="absolute inset-0 flex items-center" aria-hidden="true">
                     <div className="w-full border-t border-emerald-500/15" />
@@ -313,6 +345,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                     </span>
                   </div>
                 </div>
+                )}
 
                 <form onSubmit={handleEmailAuth} className="space-y-3">
                   {mode === "signup" && (
@@ -348,22 +381,39 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                     />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="password" className="text-xs font-semibold text-emerald-100">
-                      Password
-                    </Label>
-                    <Input
-                      id="password"
-                      type="password"
-                      autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                      placeholder="At least 6 characters"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
-                      required
-                      minLength={6}
-                    />
-                  </div>
+                  {mode !== "forgot" && (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="password" className="text-xs font-semibold text-emerald-100">
+                          Password
+                        </Label>
+                        {mode === "signin" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setErrorMsg(null);
+                              setEmailNotice(null);
+                              setMode("forgot");
+                            }}
+                            className="text-[11px] text-emerald-400 hover:text-emerald-300 underline underline-offset-2 transition-colors"
+                          >
+                            Forgot password?
+                          </button>
+                        )}
+                      </div>
+                      <Input
+                        id="password"
+                        type="password"
+                        autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                        placeholder="At least 6 characters"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className="bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
+                        required
+                        minLength={6}
+                      />
+                    </div>
+                  )}
 
                   <Button
                     type="submit"
@@ -372,6 +422,8 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                   >
                     {emailBusy ? (
                       <Loader2 className="w-5 h-5 animate-spin" />
+                    ) : mode === "forgot" ? (
+                      "Send reset link"
                     ) : mode === "signin" ? (
                       "Sign in with email"
                     ) : (
@@ -403,7 +455,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                         Create Account
                       </button>
                     </p>
-                  ) : (
+                  ) : mode === "signup" ? (
                     <p>
                       Already have an account?{" "}
                       <button
@@ -416,6 +468,22 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                         className="text-emerald-400 hover:text-emerald-300 font-semibold underline underline-offset-2 transition-colors ml-1"
                       >
                         Sign In
+                      </button>
+                    </p>
+                  ) : (
+                    <p>
+                      Remembered your password?{" "}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setEmailNotice(null);
+                          setMode("signin");
+                          if (onNavigate) onNavigate("login");
+                        }}
+                        className="text-emerald-400 hover:text-emerald-300 font-semibold underline underline-offset-2 transition-colors ml-1"
+                      >
+                        Back to Sign In
                       </button>
                     </p>
                   )}
