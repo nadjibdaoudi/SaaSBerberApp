@@ -29,8 +29,6 @@ interface CartItem {
   employeeId?: string;
 }
 
-const TAX_RATE = 0.19; // Algerian standard VAT
-
 export function POS() {
   const { shop } = useShopContext();
   const [products, setProducts] = useState<Product[]>([]);
@@ -52,6 +50,8 @@ export function POS() {
   const [receipt, setReceipt] = useState<Sale | null>(null);
 
   const currency = shop?.currency || "DZD";
+  const taxRatePercent = Number(shop?.tax_rate ?? 19);
+  const taxRate = Number.isFinite(taxRatePercent) ? taxRatePercent / 100 : 0.19;
   const formatMoney = (value: number) =>
     new Intl.NumberFormat("en-DZ", {
       style: "currency",
@@ -166,7 +166,7 @@ export function POS() {
   };
 
   const subtotal = cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
-  const tax = subtotal * TAX_RATE;
+  const tax = Math.round(subtotal * taxRate * 100) / 100;
   const total = subtotal + tax;
 
   const handleCheckout = async () => {
@@ -422,7 +422,7 @@ export function POS() {
               <span>{formatMoney(subtotal)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">VAT (19%)</span>
+              <span className="text-muted-foreground">VAT ({taxRatePercent}%)</span>
               <span>{formatMoney(tax)}</span>
             </div>
             <Separator className="my-2" />

@@ -14,7 +14,7 @@ export function getAdminClient() {
 
 export function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-api-key');
 }
 
@@ -40,13 +40,21 @@ export function getShopSlug(req) {
 
 export async function resolveShop(supabase, slug) {
   if (slug) {
-    const { data, error } = await supabase.from('shops').select('id,name,slug,currency,timezone').eq('slug', slug).maybeSingle();
+    const { data, error } = await supabase
+      .from('shops')
+      .select('id,name,slug,currency,timezone,business_hours,slot_interval,tax_rate')
+      .eq('slug', slug)
+      .maybeSingle();
     if (error) throw error;
     if (!data) throw new Error(`Shop not found for slug "${slug}".`);
     return data;
   }
   // fallback: single-shop setups only
-  const { data, error } = await supabase.from('shops').select('id,name,slug,currency,timezone').order('created_at', { ascending: true }).limit(2);
+  const { data, error } = await supabase
+    .from('shops')
+    .select('id,name,slug,currency,timezone,business_hours,slot_interval,tax_rate')
+    .order('created_at', { ascending: true })
+    .limit(2);
   if (error) throw error;
   if (!data || data.length === 0) throw new Error('No shop found.');
   if (data.length > 1) throw new Error('shop slug is required.');

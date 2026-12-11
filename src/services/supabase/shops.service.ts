@@ -1,6 +1,24 @@
 import { supabase } from "../../lib/supabase";
 import { clearShopCache } from "./_shared";
 
+export interface BusinessDayHours {
+  open: string;
+  close: string;
+  closed: boolean;
+}
+
+export type BusinessHours = Record<string, BusinessDayHours>;
+
+export const DEFAULT_BUSINESS_HOURS: BusinessHours = {
+  "0": { open: "09:00", close: "19:00", closed: false },
+  "1": { open: "09:00", close: "19:00", closed: false },
+  "2": { open: "09:00", close: "19:00", closed: false },
+  "3": { open: "09:00", close: "19:00", closed: false },
+  "4": { open: "09:00", close: "19:00", closed: false },
+  "5": { open: "09:00", close: "19:00", closed: false },
+  "6": { open: "09:00", close: "19:00", closed: false },
+};
+
 export interface Shop {
   id: string;
   owner_id: string;
@@ -15,6 +33,9 @@ export interface Shop {
   business_type?: string | null;
   currency: string;
   timezone: string;
+  business_hours?: BusinessHours;
+  slot_interval?: number;
+  tax_rate?: number;
   monthly_revenue_goal?: number;
   created_at?: string;
   updated_at?: string;
@@ -32,6 +53,9 @@ export interface CreateShopInput {
   business_type?: string;
   currency?: string;
   timezone?: string;
+  business_hours?: BusinessHours;
+  slot_interval?: number;
+  tax_rate?: number;
   monthly_revenue_goal?: number;
 }
 
@@ -47,6 +71,9 @@ export interface UpdateShopInput {
   business_type?: string;
   currency?: string;
   timezone?: string;
+  business_hours?: BusinessHours;
+  slot_interval?: number;
+  tax_rate?: number;
   monthly_revenue_goal?: number;
 }
 
@@ -160,6 +187,9 @@ export const shopsService = {
       logo_url: input.logo_url?.trim() || null,
       currency: input.currency?.trim() || "DZD",
       timezone: input.timezone?.trim() || "Africa/Algiers",
+      business_hours: input.business_hours ?? DEFAULT_BUSINESS_HOURS,
+      slot_interval: Number(input.slot_interval || 30),
+      tax_rate: Number(input.tax_rate ?? 19),
       monthly_revenue_goal: Number(input.monthly_revenue_goal || 0),
       business_type: input.business_type?.trim() || "Barber Shop",
     };
@@ -247,6 +277,15 @@ export const shopsService = {
     }
     if (typeof updates.business_type === "string") {
       sanitizedPayload.business_type = updates.business_type.trim();
+    }
+    if (updates.business_hours && typeof updates.business_hours === "object") {
+      sanitizedPayload.business_hours = updates.business_hours;
+    }
+    if (typeof updates.slot_interval === "number") {
+      sanitizedPayload.slot_interval = updates.slot_interval;
+    }
+    if (typeof updates.tax_rate === "number") {
+      sanitizedPayload.tax_rate = updates.tax_rate;
     }
     if (typeof updates.monthly_revenue_goal === "number") {
       sanitizedPayload.monthly_revenue_goal = updates.monthly_revenue_goal;

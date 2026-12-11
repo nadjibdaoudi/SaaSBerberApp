@@ -27,11 +27,42 @@ import {
   Building2,
   Globe,
   Scissors,
-  Hash
+  Hash,
+  Percent
 } from "lucide-react";
+import {
+  DEFAULT_BUSINESS_HOURS,
+  type BusinessHours,
+} from "../../services/supabase/shops.service";
 
 interface SettingsProps {
   onNavigate?: (page: string) => void;
+}
+
+const WEEK_DAYS = [
+  { value: 1, label: "Mon" },
+  { value: 2, label: "Tue" },
+  { value: 3, label: "Wed" },
+  { value: 4, label: "Thu" },
+  { value: 5, label: "Fri" },
+  { value: 6, label: "Sat" },
+  { value: 0, label: "Sun" },
+];
+
+function buildBusinessHours(
+  open: string,
+  close: string,
+  closedDays: number[]
+): BusinessHours {
+  const hours: BusinessHours = {};
+  for (let day = 0; day < 7; day += 1) {
+    hours[String(day)] = {
+      open,
+      close,
+      closed: closedDays.includes(day),
+    };
+  }
+  return hours;
 }
 
 export function Settings({ onNavigate }: SettingsProps) {
@@ -56,6 +87,11 @@ export function Settings({ onNavigate }: SettingsProps) {
   const [shopTimezone, setShopTimezone] = useState("Africa/Algiers");
   const [shopMonthlyGoal, setShopMonthlyGoal] = useState("0");
   const [shopLogoUrl, setShopLogoUrl] = useState("");
+  const [shopOpenTime, setShopOpenTime] = useState("09:00");
+  const [shopCloseTime, setShopCloseTime] = useState("19:00");
+  const [shopSlotInterval, setShopSlotInterval] = useState("30");
+  const [shopTaxRate, setShopTaxRate] = useState("19");
+  const [shopClosedDays, setShopClosedDays] = useState<number[]>([]);
   const [shopSaveSuccess, setShopSaveSuccess] = useState(false);
   const [shopSaveError, setShopSaveError] = useState<string | null>(null);
 
@@ -81,8 +117,30 @@ export function Settings({ onNavigate }: SettingsProps) {
       setShopTimezone(shop.timezone || "Africa/Algiers");
       setShopMonthlyGoal(String(shop.monthly_revenue_goal ?? 0));
       setShopLogoUrl(shop.logo_url || "");
+
+      const hours = shop.business_hours ?? DEFAULT_BUSINESS_HOURS;
+      const days = Object.entries(hours);
+      const firstOpenDay = days.find(([, day]) => !day.closed)?.[1];
+      setShopOpenTime(firstOpenDay?.open || "09:00");
+      setShopCloseTime(firstOpenDay?.close || "19:00");
+      setShopSlotInterval(String(shop.slot_interval ?? 30));
+      setShopTaxRate(String(shop.tax_rate ?? 19));
+      setShopClosedDays(
+        days
+          .filter(([, day]) => day.closed)
+          .map(([day]) => Number(day))
+          .filter((day) => Number.isFinite(day))
+      );
     }
   }, [shop]);
+
+  const toggleClosedDay = (day: number) => {
+    setShopClosedDays((previous) =>
+      previous.includes(day)
+        ? previous.filter((value) => value !== day)
+        : [...previous, day]
+    );
+  };
 
   const handleProfileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,6 +174,27 @@ export function Settings({ onNavigate }: SettingsProps) {
       return;
     }
 
+    const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+    const slotInterval = Number(shopSlotInterval);
+    const taxRate = Number(shopTaxRate);
+
+    if (!timePattern.test(shopOpenTime) || !timePattern.test(shopCloseTime)) {
+      setShopSaveError("Opening and closing times must use HH:MM.");
+      return;
+    }
+    if (shopOpenTime >= shopCloseTime) {
+      setShopSaveError("Closing time must be after the opening time.");
+      return;
+    }
+    if (!Number.isFinite(slotInterval) || slotInterval < 5 || slotInterval > 240) {
+      setShopSaveError("Slot interval must be between 5 and 240 minutes.");
+      return;
+    }
+    if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) {
+      setShopSaveError("VAT rate must be between 0 and 100.");
+      return;
+    }
+
     try {
       const payload = {
         name: shopName.trim(),
@@ -127,6 +206,9 @@ export function Settings({ onNavigate }: SettingsProps) {
         country: shopCountry.trim() || undefined,
         currency: shopCurrency.trim() || "DZD",
         timezone: shopTimezone.trim() || "Africa/Algiers",
+        business_hours: buildBusinessHours(shopOpenTime, shopCloseTime, shopClosedDays),
+        slot_interval: slotInterval,
+        tax_rate: taxRate,
         monthly_revenue_goal: Number(shopMonthlyGoal || 0),
         logo_url: shopLogoUrl.trim() || undefined,
       };
@@ -450,6 +532,98 @@ export function Settings({ onNavigate }: SettingsProps) {
                         value={shopTimezone}
                         onChange={(e) => setShopTimezone(e.target.value)}
                       />
+                    </div>
+                  </div>
+
+                  <div className="pt-4 mt-2 border-t space-y-4">
+                    <div>
+                      <h4 className="text-sm font-semibold flex items-center gap-2">
+                        <Clock className="w-4 h-4 text-muted-foreground" />
+                        Booking hours, slots & VAT
+                      </h4>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        These hours control the times customers can book on your public website.
+                        Service duration is respected when a slot is offered.
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="shop-open-time">Opening time</Label>
+                        <Input
+                          id="shop-open-time"
+                          type="time"
+                          value={shopOpenTime}
+                          onChange={(e) => setShopOpenTime(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="shop-close-time">Closing time</Label>
+                        <Input
+                          id="shop-close-time"
+                          type="time"
+                          value={shopCloseTime}
+                          onChange={(e) => setShopCloseTime(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="shop-slot-interval">Slot interval (min)</Label>
+                        <Input
+                          id="shop-slot-interval"
+                          type="number"
+                          min={5}
+                          max={240}
+                          step={5}
+                          value={shopSlotInterval}
+                          onChange={(e) => setShopSlotInterval(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="shop-tax-rate" className="flex items-center gap-1.5">
+                          <Percent className="w-3.5 h-3.5 text-muted-foreground" />
+                          VAT rate (%)
+                        </Label>
+                        <Input
+                          id="shop-tax-rate"
+                          type="number"
+                          min={0}
+                          max={100}
+                          step={0.5}
+                          value={shopTaxRate}
+                          onChange={(e) => setShopTaxRate(e.target.value)}
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Closed days</Label>
+                      <div className="flex flex-wrap gap-2">
+                        {WEEK_DAYS.map((day) => {
+                          const isClosed = shopClosedDays.includes(day.value);
+                          return (
+                            <button
+                              key={day.value}
+                              type="button"
+                              aria-pressed={isClosed}
+                              onClick={() => toggleClosedDay(day.value)}
+                              className={`px-3 py-2 rounded-lg border text-xs font-medium transition-colors ${
+                                isClosed
+                                  ? "border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400"
+                                  : "border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                              }`}
+                            >
+                              {day.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Closed days are hidden from the public booking calendar.
+                      </p>
                     </div>
                   </div>
 
