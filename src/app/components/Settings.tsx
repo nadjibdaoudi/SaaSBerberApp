@@ -89,7 +89,7 @@ export function Settings({ onNavigate }: SettingsProps) {
   const [shopLogoUrl, setShopLogoUrl] = useState("");
   const [shopOpenTime, setShopOpenTime] = useState("09:00");
   const [shopCloseTime, setShopCloseTime] = useState("19:00");
-  const [shopSlotInterval, setShopSlotInterval] = useState("30");
+  const [shopSlotInterval, setShopSlotInterval] = useState("15");
   const [shopTaxRate, setShopTaxRate] = useState("19");
   const [shopClosedDays, setShopClosedDays] = useState<number[]>([]);
   const [shopSaveSuccess, setShopSaveSuccess] = useState(false);
@@ -123,7 +123,7 @@ export function Settings({ onNavigate }: SettingsProps) {
       const firstOpenDay = days.find(([, day]) => !day.closed)?.[1];
       setShopOpenTime(firstOpenDay?.open || "09:00");
       setShopCloseTime(firstOpenDay?.close || "19:00");
-      setShopSlotInterval(String(shop.slot_interval ?? 30));
+      setShopSlotInterval(String(shop.slot_interval ?? 15));
       setShopTaxRate(String(shop.tax_rate ?? 19));
       setShopClosedDays(
         days

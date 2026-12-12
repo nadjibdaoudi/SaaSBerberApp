@@ -66,7 +66,7 @@ export default async function handler(req, res) {
       const duration = Number(service?.duration || 30);
       const slots = day.closed
         ? []
-        : generateSlots(day.open, day.close, duration, shop.slot_interval || 30);
+        : generateSlots(day.open, day.close, duration, shop.slot_interval || 15);
 
       return json(res, 200, {
         shop: { id: shop.id, name: shop.name, slug: shop.slug },
@@ -98,7 +98,7 @@ export default async function handler(req, res) {
         employee_id: row.employee_id,
       })),
       barberId,
-      interval: shop.slot_interval || 30,
+      interval: shop.slot_interval || 15,
     });
 
     return json(res, 200, {
@@ -110,7 +110,7 @@ export default async function handler(req, res) {
       open: result.open,
       close: result.close,
       duration: result.duration,
-      slotInterval: shop.slot_interval || 30,
+      slotInterval: shop.slot_interval || 15,
       timeSlots: result.timeSlots.map(to12h),
       availability: result.availability.map((slot) => ({
         time: to12h(slot.time),

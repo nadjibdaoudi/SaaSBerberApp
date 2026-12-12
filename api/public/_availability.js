@@ -110,7 +110,7 @@ export function generateSlots(open, close, durationMinutes, intervalMinutes) {
   const start = minutesOf(open);
   const end = minutesOf(close);
   const duration = Math.max(1, Number(durationMinutes) || 30);
-  const interval = Math.max(5, Number(intervalMinutes) || 30);
+  const interval = Math.max(5, Number(intervalMinutes) || 15);
   if (start === null || end === null || end <= start) return [];
 
   // The next appointment can only start when the previous one ends, so the
@@ -204,7 +204,7 @@ export function buildAvailability({
   employees = [],
   appointments = [],
   barberId = '',
-  interval = 30,
+  interval = 15,
 }) {
   const shopDay = getShopDayHours(shop, date);
 
@@ -213,7 +213,7 @@ export function buildAvailability({
   }
 
   const duration = Math.max(1, Number(service?.duration) || 30);
-  const step = Math.max(5, Number(shop?.slot_interval) || Number(interval) || 30);
+  const step = Math.max(5, Number(shop?.slot_interval) || Number(interval) || 15);
   const slots = generateSlots(shopDay.open, shopDay.close, duration, step);
   const slotStarts = new Map(slots.map((time) => [time, minutesOf(time)]));
 

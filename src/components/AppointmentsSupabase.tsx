@@ -7,7 +7,7 @@ import { Label } from "../app/components/ui/label";
 import { Badge } from "../app/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../app/components/ui/select";
 import { Card, CardContent } from "../app/components/ui/card";
-import { Plus, Calendar as CalendarIcon, Clock, User, Briefcase, CheckCircle, XCircle, Loader2 } from "lucide-react";
+import { Plus, Calendar as CalendarIcon, Clock, User, Briefcase, CheckCircle, XCircle, Loader2, Trash2, AlertTriangle } from "lucide-react";
 import { appointmentsService, Appointment } from "../services/supabase/appointments.service";
 import { clientsService, Client } from "../services/supabase/clients.service";
 import { servicesService, Service } from "../services/supabase/services.service";
@@ -25,6 +25,8 @@ export function AppointmentsSupabase() {
   const [formData, setFormData] = useState<Partial<Appointment>>({});
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Appointment | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const { toasts, showToast, removeToast } = useToast();
 
@@ -210,6 +212,19 @@ export function AppointmentsSupabase() {
               Cancel
             </Button>
           )}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-destructive hover:text-destructive"
+            onClick={(e) => {
+              e.stopPropagation();
+              setDeleteTarget(appointment);
+            }}
+            title="Delete appointment"
+          >
+            <Trash2 className="w-4 h-4" />
+            Delete
+          </Button>
         </div>
       ),
     },
@@ -221,7 +236,28 @@ export function AppointmentsSupabase() {
       showToast(`Appointment ${status}`, "success");
     } catch (error) {
       console.error("Error updating status:", error);
-      showToast("Failed to update status", "error");
+      showToast(
+        error instanceof Error ? error.message : "Failed to update status",
+        "error"
+      );
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget?.id || deleting) return;
+    setDeleting(true);
+    try {
+      await appointmentsService.deleteAppointment(deleteTarget.id);
+      showToast("Appointment deleted", "success");
+      setDeleteTarget(null);
+    } catch (error) {
+      console.error("Error deleting appointment:", error);
+      showToast(
+        error instanceof Error ? error.message : "Failed to delete appointment",
+        "error"
+      );
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -267,7 +303,10 @@ export function AppointmentsSupabase() {
       setFormData({});
     } catch (error) {
       console.error("Error saving appointment:", error);
-      showToast("Failed to save appointment", "error");
+      showToast(
+        error instanceof Error ? error.message : "Failed to save appointment",
+        "error"
+      );
     } finally {
       setSubmitting(false);
     }
@@ -282,10 +321,21 @@ export function AppointmentsSupabase() {
     setIsModalOpen(true);
   };
 
-  // Filter employees based on selected service
-  const availableEmployees = formData.serviceId
-    ? employees.filter((emp) => emp.serviceIds.includes(formData.serviceId!))
-    : employees;
+  // Staff list for the chosen service. Services can list employees explicitly
+  // (services.employee_ids); otherwise any employee without restrictions or
+  // with this service assigned can take it — same rule as the public API.
+  const availableEmployees = (() => {
+    if (!formData.serviceId) return employees;
+    const service = services.find((s) => s.id === formData.serviceId);
+    const assigned = service?.employeeIds ?? [];
+    if (assigned.length) {
+      return employees.filter((employee) => employee.id && assigned.includes(employee.id));
+    }
+    return employees.filter(
+      (employee) =>
+        !employee.serviceIds?.length || employee.serviceIds.includes(formData.serviceId!)
+    );
+  })();
 
   // Calculate stats
   const stats = {
@@ -558,6 +608,55 @@ export function AppointmentsSupabase() {
             />
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        title="Delete appointment"
+        description="This removes the appointment permanently from your calendar."
+        footer={
+          <>
+            <Button
+              variant="outline"
+              onClick={() => setDeleteTarget(null)}
+              disabled={deleting}
+            >
+              Keep
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleDelete}
+              disabled={deleting}
+            >
+              {deleting ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                "Delete"
+              )}
+            </Button>
+          </>
+        }
+      >
+        <div className="flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-destructive mt-0.5 shrink-0" />
+          <div className="space-y-1 text-sm">
+            <p className="font-medium">
+              {deleteTarget?.clientName || "This appointment"} —{" "}
+              {deleteTarget?.date
+                ? new Date(deleteTarget.date).toLocaleDateString()
+                : ""}{" "}
+              {deleteTarget?.time}
+            </p>
+            <p className="text-muted-foreground">
+              Completed, cancelled and old appointments can be deleted the same way.
+              This cannot be undone.
+            </p>
+          </div>
+        </div>
       </Modal>
     </div>
   );
