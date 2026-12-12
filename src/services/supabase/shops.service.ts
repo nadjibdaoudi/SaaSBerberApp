@@ -188,7 +188,7 @@ export const shopsService = {
       currency: input.currency?.trim() || "DZD",
       timezone: input.timezone?.trim() || "Africa/Algiers",
       business_hours: input.business_hours ?? DEFAULT_BUSINESS_HOURS,
-      slot_interval: Number(input.slot_interval || 30),
+      slot_interval: Number(input.slot_interval || 15),
       tax_rate: Number(input.tax_rate ?? 19),
       monthly_revenue_goal: Number(input.monthly_revenue_goal || 0),
       business_type: input.business_type?.trim() || "Barber Shop",

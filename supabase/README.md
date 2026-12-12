@@ -15,6 +15,7 @@ Apply in this order:
 | `20261207000900_sales_write_lockdown.sql` | Makes sales read-only for owners; checkout only through `create_sale` |
 | `20261207001000_subscription_requests.sql` | Owner-plan requests, locked subscriptions and staff activation RPC |
 | `20261211000100_business_hours_slot_overlap_tax.sql` | Configurable shop hours/slots/VAT, overlap-safe appointments |
+| `20261212000100_default_slot_interval_15.sql` | Quarter-hour booking grid (15-minute default spacing) |
 
 ## Safety
 
