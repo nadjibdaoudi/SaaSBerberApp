@@ -255,7 +255,8 @@ export function buildAvailability({
     const employeeStart = minutesOf(employeeDay.open);
     const employeeEnd = minutesOf(employeeDay.close);
     const employeeAppointments = appointments.filter(
-      (appointment) => appointment.employee_id === employee.id
+      (appointment) =>
+        appointment.employee_id === employee.id || !appointment.employee_id
     );
 
     for (const time of slots) {

@@ -28,7 +28,11 @@ function appointmentBlocks(appointments, employeeId, time, duration) {
   if (start === null) return true;
 
   return appointments.some((appointment) => {
-    if (employeeId && appointment.employee_id !== employeeId) return false;
+    // An unassigned appointment has no known chair, so treat it as blocking
+    // every barber. A different named barber can still take the slot.
+    if (employeeId && appointment.employee_id && appointment.employee_id !== employeeId) {
+      return false;
+    }
     const otherStart = minutesOf(appointment.time);
     if (otherStart === null) return false;
     return intervalsOverlap(
