@@ -18,6 +18,18 @@ import { Card, CardContent } from "./ui/card";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { supabase } from "../../lib/supabase";
+import {
+  clearPendingPlan,
+  getPendingPlan,
+  setPendingPlan,
+  type SignupPlan,
+} from "../../lib/pendingPlan";
+
+const SIGNUP_PLANS: { value: SignupPlan; label: string; price: string }[] = [
+  { value: "trial", label: "Free Trial", price: "7 days" },
+  { value: "six_months", label: "6 Months", price: "$99" },
+  { value: "yearly", label: "1 Year", price: "$189" },
+];
 
 interface LoginProps {
   onNavigate?: (page: string) => void;
@@ -35,6 +47,15 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
   const [fullName, setFullName] = useState("");
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailNotice, setEmailNotice] = useState<string | null>(null);
+  const [signupPlan, setSignupPlan] = useState<SignupPlan>(
+    () => getPendingPlan() ?? "trial"
+  );
+
+  const chooseSignupPlan = (plan: SignupPlan) => {
+    setSignupPlan(plan);
+    if (plan === "trial") clearPendingPlan();
+    else setPendingPlan(plan);
+  };
 
   const handleOAuthSignIn = async (providerName: "Google" | "Facebook") => {
     setErrorMsg(null);
@@ -50,6 +71,9 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
 
     try {
       setLoadingProvider(providerName);
+      if (mode === "signup") {
+        chooseSignupPlan(signupPlan);
+      }
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
@@ -108,6 +132,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
       setEmailBusy(true);
 
       if (mode === "signup") {
+        chooseSignupPlan(signupPlan);
         const { data, error } = await supabase.auth.signUp({
           email: trimmedEmail,
           password,
@@ -362,6 +387,43 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                         onChange={(e) => setFullName(e.target.value)}
                         className="bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
                       />
+                    </div>
+                  )}
+
+                  {mode === "signup" && (
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold text-emerald-100">
+                        Choose your plan
+                      </Label>
+                      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Subscription plan">
+                        {SIGNUP_PLANS.map((plan) => {
+                          const selected = signupPlan === plan.value;
+                          return (
+                            <button
+                              key={plan.value}
+                              type="button"
+                              role="radio"
+                              aria-checked={selected}
+                              onClick={() => chooseSignupPlan(plan.value)}
+                              className={`rounded-xl border px-2 py-2 text-left transition-colors ${
+                                selected
+                                  ? "border-emerald-400 bg-emerald-500/15 text-white"
+                                  : "border-emerald-500/20 bg-slate-800/50 text-emerald-100/80 hover:border-emerald-500/40"
+                              }`}
+                            >
+                              <span className="block text-[11px] font-semibold">{plan.label}</span>
+                              <span className="block text-[10px] text-emerald-200/60 mt-0.5">
+                                {plan.price}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="text-[10px] text-emerald-200/50">
+                        {signupPlan === "trial"
+                          ? "Includes full access for 7 days, no card required."
+                          : "We activate paid plans after confirming the payment with you."}
+                      </p>
                     </div>
                   )}
 

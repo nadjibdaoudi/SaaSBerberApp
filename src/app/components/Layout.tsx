@@ -21,6 +21,8 @@ import { ShopSetup } from "./ShopSetup";
 import { ResetPassword } from "./ResetPassword";
 import { supabase } from "../../lib/supabase";
 import { useShopContext } from "../../contexts/ShopContext";
+import { subscriptionsService } from "../../services/supabase/subscriptions.service";
+import { clearPendingPlan, getPendingPlan } from "../../lib/pendingPlan";
 import { Loader2 } from "lucide-react";
 
 export function Layout() {
@@ -30,6 +32,39 @@ export function Layout() {
     () => typeof window !== "undefined" && window.location.hash.includes("type=recovery")
   );
   const { shop, loading: shopLoading, fetchShop } = useShopContext();
+
+  // If the owner picked a paid plan on the pricing/signup screen, send the
+  // upgrade request once the shop exists. Payment is still confirmed manually.
+  useEffect(() => {
+    if (!isAuthenticated || !shop?.id) return;
+
+    const plan = getPendingPlan();
+    if (!plan) return;
+    if (plan === "trial") {
+      clearPendingPlan();
+      return;
+    }
+
+    let active = true;
+    subscriptionsService
+      .requestPlan(plan)
+      .then(() => {
+        if (active) clearPendingPlan();
+      })
+      .catch((error: any) => {
+        if (!active) return;
+        const message = String(error?.message || "").toLowerCase();
+        if (message.includes("pending") || message.includes("already active")) {
+          clearPendingPlan();
+        } else {
+          console.warn("Could not send the selected subscription plan:", error);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, shop?.id]);
 
   useEffect(() => {
     if (!supabase) return;
