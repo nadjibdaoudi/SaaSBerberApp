@@ -3,6 +3,7 @@ import {
   buildAvailability,
   filterServiceEmployees,
   getShopDayHours,
+  getNowInZone,
   generateSlots,
   dayOfWeek,
 } from './_availability.js';
@@ -60,7 +61,7 @@ export default async function handler(req, res) {
     // No date: return the shop's usual slot grid for today so the booking UI
     // still has a sensible fallback before a date is selected.
     if (!date) {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getNowInZone(shop.timezone).date;
       const day = getShopDayHours(shop, today);
       const duration = Number(service?.duration || 30);
       const slots = day.closed
