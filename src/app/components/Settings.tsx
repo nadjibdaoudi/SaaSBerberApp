@@ -187,7 +187,7 @@ export function Settings({ onNavigate }: SettingsProps) {
       return;
     }
     if (!Number.isFinite(slotInterval) || slotInterval < 5 || slotInterval > 240) {
-      setShopSaveError("Slot interval must be between 5 and 240 minutes.");
+      setShopSaveError("Booking spacing must be between 5 and 240 minutes.");
       return;
     }
     if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) {
@@ -543,7 +543,8 @@ export function Settings({ onNavigate }: SettingsProps) {
                       </h4>
                       <p className="text-xs text-muted-foreground mt-1">
                         These hours control the times customers can book on your public website.
-                        Service duration is respected when a slot is offered.
+                        Every appointment keeps its exact service duration; the spacing below is
+                        only the minimum gap between bookings.
                       </p>
                     </div>
 
@@ -569,7 +570,7 @@ export function Settings({ onNavigate }: SettingsProps) {
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="shop-slot-interval">Slot interval (min)</Label>
+                        <Label htmlFor="shop-slot-interval">Booking spacing (min)</Label>
                         <Input
                           id="shop-slot-interval"
                           type="number"
@@ -580,6 +581,10 @@ export function Settings({ onNavigate }: SettingsProps) {
                           onChange={(e) => setShopSlotInterval(e.target.value)}
                           required
                         />
+                        <p className="text-[11px] text-muted-foreground leading-snug">
+                          Minimum gap only. A 45-min service is offered at 09:00, 09:45, 10:30…
+                          so no extra 15 minutes are reserved.
+                        </p>
                       </div>
                       <div className="space-y-1.5">
                         <Label htmlFor="shop-tax-rate" className="flex items-center gap-1.5">
