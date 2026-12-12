@@ -113,8 +113,15 @@ export function generateSlots(open, close, durationMinutes, intervalMinutes) {
   const interval = Math.max(5, Number(intervalMinutes) || 30);
   if (start === null || end === null || end <= start) return [];
 
+  // The next appointment can only start when the previous one ends, so the
+  // step is the real service duration whenever it is longer than the shop
+  // interval. A 45-minute service therefore offers 09:00, 09:45, 10:30…
+  // instead of being rounded up to the next 30-minute grid line (09:00 then
+  // 10:00), which silently reserved an extra 15 minutes.
+  const step = Math.max(interval, duration);
+
   const slots = [];
-  for (let cursor = start; cursor + duration <= end; cursor += interval) {
+  for (let cursor = start; cursor + duration <= end; cursor += step) {
     slots.push(timeFromMinutes(cursor));
   }
   return slots;
