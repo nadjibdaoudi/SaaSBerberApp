@@ -2,6 +2,7 @@ import { Check, Sparkles, Star, Zap } from "lucide-react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader } from "./ui/card";
 import { Badge } from "./ui/badge";
+import { setPendingPlan, type SignupPlan } from "../../lib/pendingPlan";
 
 interface PricingProps {
   onNavigate?: (page: string) => void;
@@ -24,6 +25,7 @@ export function Pricing({ onNavigate }: PricingProps) {
         "No Credit Card Required"
       ],
       cta: "Start Free Trial",
+      plan: "trial" as SignupPlan,
       popular: false,
       icon: Sparkles,
       gradient: "from-emerald-500/10 to-teal-500/10",
@@ -45,6 +47,7 @@ export function Pricing({ onNavigate }: PricingProps) {
         "SMS Notifications"
       ],
       cta: "Choose Plan",
+      plan: "six_months" as SignupPlan,
       popular: false,
       icon: Zap,
       gradient: "from-emerald-600/10 to-green-600/10",
@@ -67,6 +70,7 @@ export function Pricing({ onNavigate }: PricingProps) {
         "Save $9 per year"
       ],
       cta: "Choose Plan",
+      plan: "yearly" as SignupPlan,
       popular: true,
       icon: Star,
       gradient: "from-emerald-500 to-teal-500",
@@ -177,7 +181,10 @@ export function Pricing({ onNavigate }: PricingProps) {
                         : ""
                     }`}
                     size="lg"
-                    onClick={() => onNavigate?.("register")}
+                    onClick={() => {
+                      setPendingPlan(plan.plan);
+                      onNavigate?.("register");
+                    }}
                   >
                     {plan.cta}
                   </Button>
