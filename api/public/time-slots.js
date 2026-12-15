@@ -5,6 +5,7 @@ import {
   getShopDayHours,
   getNowInZone,
   generateSlots,
+  isPastSlot,
   dayOfWeek,
 } from './_availability.js';
 
@@ -52,10 +53,29 @@ export default async function handler(req, res) {
       .order('name', { ascending: true });
     if (employeeError) throw employeeError;
 
-    const employees = filterServiceEmployees(employeeRows || [], service);
+    const allEmployees = employeeRows || [];
+    const employees = filterServiceEmployees(allEmployees, service);
 
     if (barberId && !employees.some((employee) => employee.id === barberId)) {
       return json(res, 400, { error: 'Barber not found for this shop' });
+    }
+
+    // The shop has staff, but none of them performs the requested service.
+    // Returning an empty grid is clearer than offering slots nobody can take.
+    if (serviceId && allEmployees.length > 0 && employees.length === 0) {
+      return json(res, 200, {
+        shop: { id: shop.id, name: shop.name, slug: shop.slug },
+        date: date || getNowInZone(shop.timezone).date,
+        closed: false,
+        barberOff: false,
+        noStaff: true,
+        open: null,
+        close: null,
+        duration: Math.max(1, Number(service?.duration) || 30),
+        slotInterval: Math.max(5, Number(shop.slot_interval) || 15),
+        timeSlots: [],
+        availability: [],
+      });
     }
 
     // No date: return the shop's usual slot grid for today so the booking UI
@@ -63,10 +83,12 @@ export default async function handler(req, res) {
     if (!date) {
       const today = getNowInZone(shop.timezone).date;
       const day = getShopDayHours(shop, today);
-      const duration = Number(service?.duration || 30);
+      const duration = Math.max(1, Number(service?.duration) || 30);
+      const interval = Math.max(5, Number(shop.slot_interval) || 15);
       const slots = day.closed
         ? []
-        : generateSlots(day.open, day.close, duration, shop.slot_interval || 15);
+        : generateSlots(day.open, day.close, duration, interval)
+            .filter((time) => !isPastSlot(today, time, shop));
 
       return json(res, 200, {
         shop: { id: shop.id, name: shop.name, slug: shop.slug },
@@ -75,6 +97,7 @@ export default async function handler(req, res) {
         open: day.open,
         close: day.close,
         duration,
+        slotInterval: interval,
         timeSlots: slots.map(to12h),
       });
     }

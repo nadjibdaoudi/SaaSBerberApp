@@ -42,7 +42,7 @@ export async function resolveShop(supabase, slug) {
   if (slug) {
     const { data, error } = await supabase
       .from('shops')
-      .select('id,name,slug,currency,timezone,business_hours,slot_interval,tax_rate')
+      .select('id,name,slug,currency,timezone,business_hours,slot_interval,tax_rate,public_api_key')
       .eq('slug', slug)
       .maybeSingle();
     if (error) throw error;
@@ -52,7 +52,7 @@ export async function resolveShop(supabase, slug) {
   // fallback: single-shop setups only
   const { data, error } = await supabase
     .from('shops')
-    .select('id,name,slug,currency,timezone,business_hours,slot_interval,tax_rate')
+    .select('id,name,slug,currency,timezone,business_hours,slot_interval,tax_rate,public_api_key')
     .order('created_at', { ascending: true })
     .limit(2);
   if (error) throw error;

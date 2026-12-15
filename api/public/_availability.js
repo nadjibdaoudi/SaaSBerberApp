@@ -113,12 +113,11 @@ export function generateSlots(open, close, durationMinutes, intervalMinutes) {
   const interval = Math.max(5, Number(intervalMinutes) || 15);
   if (start === null || end === null || end <= start) return [];
 
-  // The next appointment can only start when the previous one ends, so the
-  // step is the real service duration whenever it is longer than the shop
-  // interval. A 45-minute service therefore offers 09:00, 09:45, 10:30…
-  // instead of being rounded up to the next 30-minute grid line (09:00 then
-  // 10:00), which silently reserved an extra 15 minutes.
-  const step = Math.max(interval, duration);
+  // Always walk the shop grid. The caller removes slots that cannot fit the
+  // requested service, so a 45-minute service can still start at 09:45 after
+  // a 15-minute appointment at 09:30. Stepping by the service duration
+  // instead would leave dead gaps in the calendar.
+  const step = interval;
 
   const slots = [];
   for (let cursor = start; cursor + duration <= end; cursor += step) {
@@ -222,6 +221,20 @@ export function buildAvailability({
     : employees;
 
   const available = new Set();
+
+  if (candidates.length === 0 && barberId) {
+    // A specific barber was requested but is not part of the candidate list.
+    // Never fall back to shop-level availability in that case.
+    return {
+      closed: false,
+      barberOff: true,
+      duration,
+      open: shopDay.open,
+      close: shopDay.close,
+      timeSlots: slots,
+      availability: slots.map((time) => ({ time, available: false })),
+    };
+  }
 
   if (candidates.length === 0) {
     // No staff configured: fall back to shop-level availability.
