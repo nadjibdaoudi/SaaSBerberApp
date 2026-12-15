@@ -204,7 +204,13 @@ export function ClientsSupabase() {
       setFormData({});
     } catch (error) {
       console.error("Error saving client:", error);
-      showToast("Failed to save client", "error");
+      const message = String((error as { message?: string })?.message || "");
+      showToast(
+        message.includes("clients_shop_phone_digits_key")
+          ? "A client with this phone number already exists"
+          : "Failed to save client",
+        "error"
+      );
     } finally {
       setSubmitting(false);
     }
