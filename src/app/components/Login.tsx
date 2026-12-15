@@ -11,7 +11,10 @@ import {
   Loader2,
   MessageSquare,
   Lock,
-  UserPlus
+  UserPlus,
+  Store,
+  Building2,
+  MapPin
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Card, CardContent } from "./ui/card";
@@ -24,6 +27,8 @@ import {
   setPendingPlan,
   type SignupPlan,
 } from "../../lib/pendingPlan";
+import { clearShopDraft, saveShopDraft } from "../../lib/onboardingDraft";
+import { shopsService } from "../../services/supabase/shops.service";
 
 const SIGNUP_PLANS: { value: SignupPlan; label: string; price: string }[] = [
   { value: "trial", label: "Free Trial", price: "7 days" },
@@ -45,6 +50,11 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
+  const [shopName, setShopName] = useState("");
+  const [shopPhone, setShopPhone] = useState("");
+  const [shopCity, setShopCity] = useState("");
+  const [shopAddress, setShopAddress] = useState("");
+  const [shopCurrency, setShopCurrency] = useState("DZD");
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailNotice, setEmailNotice] = useState<string | null>(null);
   const [signupPlan, setSignupPlan] = useState<SignupPlan>(
@@ -132,28 +142,95 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
       setEmailBusy(true);
 
       if (mode === "signup") {
+        const ownerName = fullName.trim() || trimmedEmail.split("@")[0];
+
+        if (ownerName.length < 2) {
+          setErrorMsg("Please enter your full name.");
+          return;
+        }
+        if (shopName.trim().length < 2) {
+          setErrorMsg("Please enter your shop name.");
+          return;
+        }
+        if (shopPhone.replace(/\D/g, "").length < 6) {
+          setErrorMsg("Please enter a valid shop phone number.");
+          return;
+        }
+        if (shopCity.trim().length < 2) {
+          setErrorMsg("Please enter your city.");
+          return;
+        }
+
         chooseSignupPlan(signupPlan);
+
+        const draft = {
+          shopName: shopName.trim(),
+          ownerName,
+          phone: shopPhone.trim(),
+          city: shopCity.trim(),
+          address: shopAddress.trim(),
+          currency: shopCurrency,
+          country: "Algeria",
+          businessType: "Barber Shop",
+          email: trimmedEmail.toLowerCase(),
+        };
+
+        // Keep the shop details until the shop exists. With email confirmation
+        // enabled the session only appears after the owner confirms the link,
+        // so the draft (and the auth metadata below) is what lets Layout create
+        // the shop automatically on the first confirmed sign-in.
+        saveShopDraft(draft);
+
         const { data, error } = await supabase.auth.signUp({
           email: trimmedEmail,
           password,
           options: {
             emailRedirectTo: window.location.origin,
             data: {
-              full_name: fullName.trim() || trimmedEmail.split("@")[0],
+              full_name: ownerName,
+              shop_name: draft.shopName,
+              shop_owner_name: ownerName,
+              shop_phone: draft.phone,
+              shop_city: draft.city,
+              shop_address: draft.address,
+              shop_currency: draft.currency,
+              shop_country: draft.country,
+              shop_business_type: draft.businessType,
             },
           },
         });
         if (error) throw error;
 
         // When "Confirm email" is disabled in Supabase, a session is returned
-        // immediately and the auth listener in Layout switches to the dashboard.
+        // immediately: create the shop now. The RPC is idempotent, so a retry
+        // from Layout or the setup screen can never create a second shop.
         if (data.session) {
+          try {
+            await shopsService.createShop({
+              name: draft.shopName,
+              owner_name: ownerName,
+              phone: draft.phone,
+              email: trimmedEmail,
+              address: draft.address,
+              city: draft.city,
+              country: draft.country,
+              currency: draft.currency,
+              business_type: draft.businessType,
+            });
+            clearShopDraft();
+          } catch (shopError: any) {
+            console.error("Automatic shop creation failed:", shopError);
+            setEmailNotice(
+              "Your account is ready, but we could not create the shop automatically. Open the setup screen to retry."
+            );
+          }
           return;
         }
 
-        // When "Confirm email" is enabled, the user must confirm before signing in.
+        // When "Confirm email" is enabled, the user must confirm before signing
+        // in. The shop is created automatically after the confirmed sign-in.
         setEmailNotice(
-          "Account created. Check your inbox for a confirmation link, then sign in."
+          "Account created. Check your inbox for a confirmation link. Your shop will be created automatically after you confirm and sign in."
         );
         setPassword("");
         setMode("signin");
@@ -387,6 +464,110 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                         onChange={(e) => setFullName(e.target.value)}
                         className="bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
                       />
+                    </div>
+                  )}
+
+                  {mode === "signup" && (
+                    <div className="space-y-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-emerald-100">
+                        <Store className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Business details</span>
+                        <span className="ml-auto text-[10px] font-normal text-emerald-200/50">
+                          Your shop is created automatically
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="shop-name" className="text-xs font-semibold text-emerald-100">
+                          Shop name
+                        </Label>
+                        <div className="relative">
+                          <Store className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-400/60" />
+                          <Input
+                            id="shop-name"
+                            type="text"
+                            placeholder="e.g. Royal Fade Studio"
+                            value={shopName}
+                            onChange={(e) => setShopName(e.target.value)}
+                            className="pl-9 bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
+                            required
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="shop-phone" className="text-xs font-semibold text-emerald-100">
+                            Shop phone
+                          </Label>
+                          <div className="relative">
+                            <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-400/60" />
+                            <Input
+                              id="shop-phone"
+                              type="tel"
+                              placeholder="+213 555 123 456"
+                              value={shopPhone}
+                              onChange={(e) => setShopPhone(e.target.value)}
+                              className="pl-9 bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
+                              required
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label htmlFor="shop-city" className="text-xs font-semibold text-emerald-100">
+                            City
+                          </Label>
+                          <div className="relative">
+                            <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-400/60" />
+                            <Input
+                              id="shop-city"
+                              type="text"
+                              placeholder="e.g. Algiers"
+                              value={shopCity}
+                              onChange={(e) => setShopCity(e.target.value)}
+                              className="pl-9 bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
+                              required
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="shop-currency" className="text-xs font-semibold text-emerald-100">
+                            Currency
+                          </Label>
+                          <select
+                            id="shop-currency"
+                            value={shopCurrency}
+                            onChange={(e) => setShopCurrency(e.target.value)}
+                            className="w-full h-10 px-3 bg-slate-800/70 border border-emerald-500/25 focus:border-emerald-400 text-white rounded-xl text-sm focus:outline-none transition-colors"
+                          >
+                            <option value="DZD" className="bg-slate-900 text-white">DZD — Algerian dinar</option>
+                            <option value="EUR" className="bg-slate-900 text-white">EUR — Euro</option>
+                            <option value="USD" className="bg-slate-900 text-white">USD — US dollar</option>
+                          </select>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label htmlFor="shop-address" className="text-xs font-semibold text-emerald-100 flex items-center justify-between">
+                            <span>Address</span>
+                            <span className="text-[10px] font-normal text-emerald-200/50">Optional</span>
+                          </Label>
+                          <div className="relative">
+                            <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-400/60" />
+                            <Input
+                              id="shop-address"
+                              type="text"
+                              placeholder="e.g. 12 Boulevard Didouche Mourad"
+                              value={shopAddress}
+                              onChange={(e) => setShopAddress(e.target.value)}
+                              className="pl-9 bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
+                            />
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   )}
 

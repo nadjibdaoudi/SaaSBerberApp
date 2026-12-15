@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Sidebar } from "./Sidebar";
 import { NewDashboard } from "./NewDashboard";
 import { Products } from "./Products";
@@ -22,6 +22,7 @@ import { ResetPassword } from "./ResetPassword";
 import { supabase } from "../../lib/supabase";
 import { useShopContext } from "../../contexts/ShopContext";
 import { subscriptionsService } from "../../services/supabase/subscriptions.service";
+import { onboardingService } from "../../services/supabase/onboarding.service";
 import { clearPendingPlan, getPendingPlan } from "../../lib/pendingPlan";
 import { Loader2 } from "lucide-react";
 
@@ -32,6 +33,74 @@ export function Layout() {
     () => typeof window !== "undefined" && window.location.hash.includes("type=recovery")
   );
   const { shop, loading: shopLoading, fetchShop } = useShopContext();
+  const ensureAttempted = useRef(false);
+  const wizardOpened = useRef<string | null>(null);
+  const [ensureBusy, setEnsureBusy] = useState(false);
+  const [ensureError, setEnsureError] = useState<string | null>(null);
+
+  // Create the shop from the signup draft on the first authenticated load.
+  // This is what completes onboarding after an email-confirmation redirect.
+  useEffect(() => {
+    if (!isAuthenticated) {
+      ensureAttempted.current = false;
+      setEnsureError(null);
+      return;
+    }
+
+    if (shopLoading || shop || ensureAttempted.current) return;
+
+    ensureAttempted.current = true;
+    let active = true;
+    setEnsureBusy(true);
+    setEnsureError(null);
+
+    onboardingService
+      .ensureShopForCurrentUser()
+      .then((created) => {
+        if (!active) return;
+        if (created) void fetchShop();
+      })
+      .catch((error: any) => {
+        if (!active) return;
+        console.error("Automatic shop creation failed:", error);
+        setEnsureError(
+          error?.message ||
+            "We could not create your shop automatically. Please retry below."
+        );
+      })
+      .finally(() => {
+        if (active) setEnsureBusy(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, shop, shopLoading, fetchShop]);
+
+  // Open the setup wizard once for a shop that has not finished onboarding.
+  // If the owner leaves it, the dashboard checklist is the way back in.
+  useEffect(() => {
+    if (!shop?.id || shop.onboarding_completed_at) return;
+    if (wizardOpened.current === shop.id) return;
+
+    const key = `barberhub_wizard_seen:${shop.id}`;
+    let seen = false;
+    try {
+      seen = window.localStorage.getItem(key) === "1";
+    } catch {
+      seen = false;
+    }
+    if (seen) return;
+
+    try {
+      window.localStorage.setItem(key, "1");
+    } catch {
+      // Ignore storage errors.
+    }
+
+    wizardOpened.current = shop.id;
+    setCurrentPage("setup");
+  }, [shop?.id, shop?.onboarding_completed_at]);
 
   // If the owner picked a paid plan on the pricing/signup screen, send the
   // upgrade request once the shop exists. Payment is still confirmed manually.
@@ -119,12 +188,14 @@ export function Layout() {
 
   // If user is authenticated, not on login/register/pricing, but has no shop yet
   if (isAuthenticated && !isAuthRoute) {
-    if (shopLoading && !shop) {
+    if ((shopLoading || ensureBusy) && !shop) {
       return (
         <div className="flex h-screen w-full items-center justify-center bg-background">
           <div className="flex flex-col items-center gap-3">
             <Loader2 className="w-8 h-8 animate-spin text-primary" />
-            <p className="text-sm text-muted-foreground">Loading workspace...</p>
+            <p className="text-sm text-muted-foreground">
+              {ensureBusy ? "Creating your shop..." : "Loading workspace..."}
+            </p>
           </div>
         </div>
       );
@@ -133,6 +204,7 @@ export function Layout() {
     if (!shop) {
       return (
         <ShopSetup
+          initialError={ensureError}
           onCompleted={() => {
             fetchShop();
             setCurrentPage("dashboard");
@@ -142,10 +214,23 @@ export function Layout() {
     }
   }
 
+  const handleSetupCompleted = () => {
+    void fetchShop();
+    setCurrentPage("dashboard");
+  };
+
   const renderContent = () => {
     switch (currentPage) {
       case "dashboard":
-        return <NewDashboard />;
+        return <NewDashboard onNavigate={setCurrentPage} />;
+      case "setup":
+        return (
+          <ShopSetup
+            initialError={ensureError}
+            onCompleted={handleSetupCompleted}
+            onCancel={() => setCurrentPage("dashboard")}
+          />
+        );
       case "appointments":
         return <AppointmentsSupabase />;
       case "pos":
@@ -179,11 +264,12 @@ export function Layout() {
       case "register":
         return <Register onNavigate={setCurrentPage} />;
       default:
-        return <NewDashboard />;
+        return <NewDashboard onNavigate={setCurrentPage} />;
     }
   };
 
-  const showSidebar = !isAuthRoute && isAuthenticated;
+  const showSidebar = !isAuthRoute && isAuthenticated && currentPage !== "setup";
+  const isFullBleed = currentPage === "setup" || isAuthRoute;
 
   return (
     <div className="flex h-screen bg-background">
@@ -192,7 +278,7 @@ export function Layout() {
           <Sidebar currentPage={currentPage} onPageChange={setCurrentPage} />
         </div>
       )}
-      <main className={`flex-1 overflow-auto ${showSidebar ? "p-6" : ""}`}>
+      <main className={`flex-1 overflow-auto ${isFullBleed ? "" : "p-6"}`}>
         {renderContent()}
       </main>
     </div>

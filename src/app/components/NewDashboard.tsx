@@ -42,6 +42,7 @@ import { salesService, type Sale } from "../../services/supabase/sales.service";
 import { useShopContext } from "../../contexts/ShopContext";
 import { employeesService, type Employee } from "../../services/supabase/employees.service";
 import { useSubscription } from "../../hooks/useSubscription";
+import { SetupChecklist, SubscriptionStatusCard } from "./SetupChecklist";
 
 type Activity = {
   id: string;
@@ -98,7 +99,11 @@ function timeAgo(date: Date): string {
   return `${days} ${days === 1 ? "day" : "days"} ago`;
 }
 
-export function NewDashboard() {
+interface NewDashboardProps {
+  onNavigate?: (page: string) => void;
+}
+
+export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
   const { shop } = useShopContext();
   const subscription = useSubscription();
 
@@ -528,6 +533,11 @@ export function NewDashboard() {
           {error}
         </div>
       )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <SetupChecklist onNavigate={onNavigate} />
+        <SubscriptionStatusCard onNavigate={onNavigate} />
+      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {stats.map((stat) => (

@@ -37,12 +37,16 @@ export interface Shop {
   slot_interval?: number;
   tax_rate?: number;
   monthly_revenue_goal?: number;
+  onboarding_completed_at?: string | null;
+  onboarding_completed_steps?: string[];
+  onboarding_skipped_steps?: string[];
   created_at?: string;
   updated_at?: string;
 }
 
 export interface CreateShopInput {
   name: string;
+  owner_name?: string;
   slug?: string;
   phone?: string;
   email?: string;
@@ -92,24 +96,6 @@ export function slugifyShopName(name: string): string {
 
 export const shopsService = {
   /**
-   * Generates a unique slug for a given shop name using a SECURITY DEFINER
-   * function, because RLS only lets an owner see their own shop.
-   */
-  generateUniqueSlug: async (name: string): Promise<string> => {
-    const fallback = slugifyShopName(name);
-    const { data, error } = await supabase.rpc("generate_unique_shop_slug", {
-      p_name: name,
-    });
-
-    if (error) {
-      console.warn("Could not generate a unique slug, using local fallback:", error.message);
-      return fallback;
-    }
-
-    return (data as string) || fallback;
-  },
-
-  /**
    * Retrieves the shop owned by the currently authenticated user
    */
   getCurrentShop: async (ownerId?: string): Promise<Shop | null> => {
@@ -149,8 +135,13 @@ export const shopsService = {
   },
 
   /**
-   * Creates a new shop for the authenticated user.
-   * Derives owner_id directly from the authenticated session (cannot be forged by the client).
+   * Creates a new shop for the authenticated user through the
+   * create_shop_for_owner() RPC.
+   *
+   * The owner is always derived from auth.uid() inside Postgres, so a forged
+   * owner_id is impossible. The RPC is idempotent: a retry, a double click or
+   * the post-confirmation redirect returns the existing shop instead of
+   * creating a second one.
    */
   createShop: async (input: CreateShopInput): Promise<Shop> => {
     if (!supabase) {
@@ -162,67 +153,40 @@ export const shopsService = {
       throw new Error("User must be authenticated to create a shop.");
     }
 
-    const ownerId = userData.user.id;
-
-    // Check if user already owns a shop
-    const existingShop = await shopsService.getCurrentShop(ownerId);
-    if (existingShop) {
-      return existingShop;
-    }
-
-    // Determine a unique slug. The DB function can see all shops (RLS would
-    // otherwise hide other tenants' slugs).
-    let finalSlug = input.slug?.trim()
-      ? slugifyShopName(input.slug)
-      : await shopsService.generateUniqueSlug(input.name);
-
-    const payload: Record<string, any> = {
-      owner_id: ownerId,
-      name: input.name.trim(),
-      phone: input.phone?.trim() || null,
-      email: input.email?.trim() || userData.user.email || null,
-      address: input.address?.trim() || null,
-      city: input.city?.trim() || null,
-      country: input.country?.trim() || "Algeria",
-      logo_url: input.logo_url?.trim() || null,
-      currency: input.currency?.trim() || "DZD",
-      timezone: input.timezone?.trim() || "Africa/Algiers",
-      business_hours: input.business_hours ?? DEFAULT_BUSINESS_HOURS,
-      slot_interval: Number(input.slot_interval || 15),
-      tax_rate: Number(input.tax_rate ?? 19),
-      monthly_revenue_goal: Number(input.monthly_revenue_goal || 0),
-      business_type: input.business_type?.trim() || "Barber Shop",
+    // The slug is generated server-side from the shop name. A paid plan and
+    // the 7-day trial are also created server-side by database triggers.
+    const args = {
+      p_name: input.name?.trim() || "",
+      p_owner_name: input.owner_name?.trim() || null,
+      p_phone: input.phone?.trim() || null,
+      p_email: input.email?.trim() || userData.user.email || null,
+      p_address: input.address?.trim() || null,
+      p_city: input.city?.trim() || null,
+      p_country: input.country?.trim() || "Algeria",
+      p_currency: input.currency?.trim() || "DZD",
+      p_timezone: input.timezone?.trim() || "Africa/Algiers",
+      p_business_type: input.business_type?.trim() || "Barber Shop",
+      p_logo_url: input.logo_url?.trim() || null,
     };
 
-    // Handle races on the slug/owner unique indexes instead of surfacing a
-    // raw 23505 error to the onboarding screen.
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const { data, error } = await supabase
-        .from("shops")
-        .insert([{ ...payload, slug: finalSlug }])
-        .select()
-        .single();
+    // A concurrent owner with the same shop name can race on the slug index.
+    // The owner unique index is handled inside the RPC; retry the rare slug
+    // collision so the owner never sees a raw 23505 error.
+    let lastError: { message?: string; code?: string } | null = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const { data, error } = await supabase.rpc("create_shop_for_owner", args);
 
       if (!error) {
         clearShopCache();
         return data as Shop;
       }
 
-      if (error.code === "23505" && error.message.includes("shops_owner_unique_idx")) {
-        const existing = await shopsService.getCurrentShop(ownerId);
-        if (existing) return existing;
-      }
-
-      if (error.code === "23505") {
-        finalSlug = await shopsService.generateUniqueSlug(`${input.name} ${attempt + 2}`);
-        continue;
-      }
-
-      console.error("Failed to create shop in Supabase:", error);
-      throw new Error(error.message || "Failed to create shop.");
+      lastError = error;
+      if (error.code !== "23505") break;
     }
 
-    throw new Error("Could not create a unique shop address. Please try a different name.");
+    console.error("Failed to create shop in Supabase:", lastError);
+    throw new Error(lastError?.message || "Failed to create shop.");
   },
 
   /**

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useShopContext } from "../../contexts/ShopContext";
 import { useProfile } from "../../hooks/useProfile";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
@@ -14,374 +14,1167 @@ import {
   Scissors,
   Sparkles,
   ArrowRight,
+  ArrowLeft,
   Loader2,
   AlertCircle,
   CheckCircle2,
   ShieldCheck,
   User,
   Check,
-  Layers
+  Clock,
+  Users,
+  Image as ImageIcon,
+  Plus,
+  Trash2,
+  Percent,
+  Timer,
+  Wallet,
+  Tag,
 } from "lucide-react";
+import {
+  DEFAULT_BUSINESS_HOURS,
+  type BusinessHours,
+} from "../../services/supabase/shops.service";
+import { servicesService } from "../../services/supabase/services.service";
+import { employeesService } from "../../services/supabase/employees.service";
+import {
+  ONBOARDING_STEPS,
+  onboardingService,
+  type OnboardingStep,
+} from "../../services/supabase/onboarding.service";
+import { clearShopDraft, getShopDraft } from "../../lib/onboardingDraft";
 
 interface ShopSetupProps {
   onCompleted?: () => void;
+  onCancel?: () => void;
+  initialError?: string | null;
 }
 
-export function ShopSetup({ onCompleted }: ShopSetupProps) {
-  const { profile, updateProfile } = useProfile();
-  const { createShop, saving: shopSaving, error: shopError } = useShopContext();
+type StepId = OnboardingStep | "review";
 
-  // Form State
-  const [yourName, setYourName] = useState("");
+interface StepDefinition {
+  id: StepId;
+  title: string;
+  short: string;
+  optional: boolean;
+}
+
+const STEPS: StepDefinition[] = [
+  { id: "business", title: "Business details", short: "Business", optional: false },
+  { id: "hours", title: "Opening hours", short: "Hours", optional: true },
+  { id: "services", title: "Services & prices", short: "Services", optional: true },
+  { id: "team", title: "Barbers & staff", short: "Team", optional: true },
+  { id: "logo", title: "Shop logo", short: "Logo", optional: true },
+  { id: "review", title: "Open your dashboard", short: "Done", optional: false },
+];
+
+const WEEK_DAYS = [
+  { key: "1", label: "Monday" },
+  { key: "2", label: "Tuesday" },
+  { key: "3", label: "Wednesday" },
+  { key: "4", label: "Thursday" },
+  { key: "5", label: "Friday" },
+  { key: "6", label: "Saturday" },
+  { key: "0", label: "Sunday" },
+];
+
+const CURRENCIES = ["DZD", "EUR", "USD", "MAD", "TND", "GBP"];
+
+interface ServiceDraft {
+  key: string;
+  name: string;
+  price: string;
+  duration: string;
+}
+
+interface StaffDraft {
+  key: string;
+  name: string;
+  phone: string;
+  role: "stylist" | "manager" | "receptionist";
+}
+
+const SERVICE_PRESETS = [
+  { name: "Haircut", price: "0", duration: "30" },
+  { name: "Beard trim", price: "0", duration: "15" },
+  { name: "Haircut + beard", price: "0", duration: "45" },
+  { name: "Kids cut", price: "0", duration: "20" },
+];
+
+function newKey(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function cloneHours(source?: BusinessHours | null): BusinessHours {
+  const base = source && Object.keys(source).length > 0 ? source : DEFAULT_BUSINESS_HOURS;
+  const next: BusinessHours = {};
+  for (let day = 0; day < 7; day += 1) {
+    const key = String(day);
+    const value = base[key] || DEFAULT_BUSINESS_HOURS[key];
+    next[key] = {
+      open: value?.open || "09:00",
+      close: value?.close || "19:00",
+      closed: Boolean(value?.closed),
+    };
+  }
+  return next;
+}
+
+function digits(value: string): string {
+  return value.replace(/\D/g, "");
+}
+
+export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProps) {
+  const { profile, updateProfile } = useProfile();
+  const { shop, createShop, updateShop, fetchShop, saving: shopSaving } = useShopContext();
+
+  const [stepIndex, setStepIndex] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Business details
   const [businessName, setBusinessName] = useState("");
-  const [phoneNumber, setPhoneNumber] = useState("");
+  const [ownerName, setOwnerName] = useState("");
+  const [phone, setPhone] = useState("");
   const [city, setCity] = useState("");
-  const [businessAddress, setBusinessAddress] = useState("");
+  const [address, setAddress] = useState("");
+  const [currency, setCurrency] = useState("DZD");
   const [businessType, setBusinessType] = useState("Barber Shop");
 
-  const [loading, setLoading] = useState(false);
-  const [customError, setCustomError] = useState<string | null>(null);
-  const [isSuccess, setIsSuccess] = useState(false);
+  // Opening hours
+  const [hours, setHours] = useState<BusinessHours>(() => cloneHours(null));
+  const [slotInterval, setSlotInterval] = useState(15);
+  const [taxRate, setTaxRate] = useState(19);
 
-  // Initialize yourName from profile when available
+  // Services and team are only written when the owner saves the step, so a
+  // partially completed wizard never leaves half-created rows behind.
+  const [services, setServices] = useState<ServiceDraft[]>([]);
+  const [staff, setStaff] = useState<StaffDraft[]>([]);
+  const [servicesCount, setServicesCount] = useState(0);
+  const [employeesCount, setEmployeesCount] = useState(0);
+
+  // Logo
+  const [logoUrl, setLogoUrl] = useState("");
+
+  const completedSteps = useMemo(
+    () => new Set(shop?.onboarding_completed_steps ?? []),
+    [shop?.onboarding_completed_steps]
+  );
+  const skippedSteps = useMemo(
+    () => new Set(shop?.onboarding_skipped_steps ?? []),
+    [shop?.onboarding_skipped_steps]
+  );
+
+  // Initialise from the shop, then fall back to the signup draft / profile.
   useEffect(() => {
-    if (profile?.full_name && !yourName) {
-      setYourName(profile.full_name);
-    }
-  }, [profile]);
+    if (!shop) return;
+    setBusinessName(shop.name || "");
+    setPhone(shop.phone || "");
+    setCity(shop.city || "");
+    setAddress(shop.address || "");
+    setCurrency(shop.currency || "DZD");
+    setBusinessType(shop.business_type || "Barber Shop");
+    setHours(cloneHours(shop.business_hours));
+    setSlotInterval(Number(shop.slot_interval || 15));
+    setTaxRate(Number(shop.tax_rate ?? 19));
+    setLogoUrl(shop.logo_url || "");
+  }, [shop?.id]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setCustomError(null);
-
-    // Validation for required fields
-    if (!yourName.trim()) {
-      setCustomError("Your name is required.");
-      return;
+  useEffect(() => {
+    if (shop) return;
+    const draft = getShopDraft(profile?.email);
+    if (draft) {
+      setBusinessName(draft.shopName);
+      setOwnerName(draft.ownerName || profile?.full_name || "");
+      setPhone(draft.phone);
+      setCity(draft.city);
+      setAddress(draft.address);
+      setCurrency(draft.currency || "DZD");
+      setBusinessType(draft.businessType || "Barber Shop");
+    } else if (profile?.full_name) {
+      setOwnerName(profile.full_name);
     }
-    if (!businessName.trim()) {
-      setCustomError("Business name is required.");
-      return;
-    }
-    if (!phoneNumber.trim()) {
-      setCustomError("Phone number is required.");
-      return;
-    }
-    if (!city.trim()) {
-      setCustomError("City is required.");
-      return;
-    }
+  }, [shop?.id, profile?.email]);
 
-    try {
-      setLoading(true);
+  useEffect(() => {
+    if (!ownerName && profile?.full_name) setOwnerName(profile.full_name);
+  }, [profile?.full_name, ownerName]);
 
-      // 1. Update the user profile with their name
-      if (yourName.trim() !== profile?.full_name) {
-        await updateProfile({ full_name: yourName.trim() });
-      }
-
-      // 2. Create the business/shop entity
-      await createShop({
-        name: businessName.trim(),
-        phone: phoneNumber.trim(),
-        city: city.trim(),
-        address: businessAddress.trim() || undefined,
-        business_type: businessType,
-        country: "Algeria",
-        currency: "DZD",
-        timezone: "Africa/Algiers",
+  useEffect(() => {
+    if (!shop?.id) return;
+    let active = true;
+    Promise.all([servicesService.getServices(), employeesService.getEmployees()])
+      .then(([serviceRows, employeeRows]) => {
+        if (!active) return;
+        setServicesCount(serviceRows.length);
+        setEmployeesCount(employeeRows.length);
+      })
+      .catch(() => {
+        // Counts only affect the progress display; the wizard still works.
       });
+    return () => {
+      active = false;
+    };
+  }, [shop?.id]);
 
-      // 3. Mark as success and transition
-      setIsSuccess(true);
+  const isStepResolved = (id: StepId): boolean => {
+    if (id === "review") return false;
+    if (id === "business") return Boolean(shop?.name && shop?.phone && shop?.city) || completedSteps.has("business");
+    if (id === "services") return servicesCount > 0 || completedSteps.has("services");
+    if (id === "team") return employeesCount > 0 || completedSteps.has("team");
+    if (id === "logo") return Boolean(shop?.logo_url) || completedSteps.has("logo");
+    return completedSteps.has("hours");
+  };
 
-      setTimeout(() => {
-        if (onCompleted) {
-          onCompleted();
-        }
-      }, 1400);
-    } catch (err: any) {
-      console.error("Onboarding submission error:", err);
-      setCustomError(err.message || "Failed to create business profile. Please try again.");
-    } finally {
-      setLoading(false);
+  const resolvedCount = STEPS.filter(
+    (step) => step.id !== "review" && (isStepResolved(step.id) || skippedSteps.has(step.id as OnboardingStep))
+  ).length;
+
+  const step = STEPS[stepIndex];
+  const busy = saving || shopSaving;
+
+  const goToStep = (index: number) => {
+    if (!shop && index > 0) return;
+    setError(null);
+    setNotice(null);
+    setStepIndex(index);
+  };
+
+  const refresh = async () => {
+    await fetchShop();
+    if (!shop?.id) return;
+    try {
+      const [serviceRows, employeeRows] = await Promise.all([
+        servicesService.getServices(),
+        employeesService.getEmployees(),
+      ]);
+      setServicesCount(serviceRows.length);
+      setEmployeesCount(employeeRows.length);
+    } catch {
+      // Ignore count refresh errors.
     }
   };
 
-  // Success Confirmation View
-  if (isSuccess) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 flex flex-col items-center justify-center p-4 md:p-8 text-white relative">
-        <div className="w-full max-w-md bg-slate-900/90 border border-emerald-500/30 rounded-2xl p-8 shadow-2xl backdrop-blur-xl text-center space-y-6 animate-in zoom-in-95 duration-200">
-          <div className="w-16 h-16 bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center mx-auto border border-emerald-500/30 shadow-lg shadow-emerald-500/20">
-            <CheckCircle2 className="w-10 h-10 animate-bounce" />
-          </div>
+  const handleBusiness = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
 
-          <div className="space-y-2">
-            <h2 className="text-2xl font-bold tracking-tight text-white">
-              Your account has been created successfully.
-            </h2>
-            <p className="text-sm text-emerald-200/70">
-              Welcome aboard! Preparing your business dashboard...
+    if (businessName.trim().length < 2) {
+      setError("Shop name is required.");
+      return;
+    }
+    if (ownerName.trim().length < 2) {
+      setError("Your name is required.");
+      return;
+    }
+    if (digits(phone).length < 6) {
+      setError("Enter a valid phone number.");
+      return;
+    }
+    if (city.trim().length < 2) {
+      setError("City is required.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      if (ownerName.trim() !== (profile?.full_name || "")) {
+        await updateProfile({ full_name: ownerName.trim() });
+      }
+
+      if (shop) {
+        await updateShop({
+          name: businessName.trim(),
+          phone: phone.trim(),
+          city: city.trim(),
+          address: address.trim(),
+          currency,
+          business_type: businessType,
+        });
+      } else {
+        await createShop({
+          name: businessName.trim(),
+          owner_name: ownerName.trim(),
+          phone: phone.trim(),
+          email: profile?.email || undefined,
+          city: city.trim(),
+          address: address.trim(),
+          currency,
+          country: "Algeria",
+          business_type: businessType,
+        });
+      }
+
+      await onboardingService.markStep("business", "completed");
+      clearShopDraft();
+      await refresh();
+      setNotice("Business details saved.");
+      setStepIndex(1);
+    } catch (err: any) {
+      setError(err?.message || "Could not save your business details.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleHours = async () => {
+    setError(null);
+    setNotice(null);
+
+    for (const day of WEEK_DAYS) {
+      const value = hours[day.key];
+      if (value && !value.closed && value.open >= value.close) {
+        setError(`Closing time must be after opening time on ${day.label}.`);
+        return;
+      }
+    }
+
+    setSaving(true);
+    try {
+      await updateShop({
+        business_hours: hours,
+        slot_interval: slotInterval,
+        tax_rate: taxRate,
+      });
+      await onboardingService.markStep("hours", "completed");
+      await refresh();
+      setNotice("Opening hours saved.");
+      setStepIndex(2);
+    } catch (err: any) {
+      setError(err?.message || "Could not save your opening hours.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const skipStep = async (stepId: OnboardingStep) => {
+    setError(null);
+    setNotice(null);
+    setSaving(true);
+    try {
+      await onboardingService.markStep(stepId, "skipped");
+      await refresh();
+      setStepIndex((current) => Math.min(current + 1, STEPS.length - 1));
+    } catch (err: any) {
+      setError(err?.message || "Could not save your setup progress.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleServices = async () => {
+    setError(null);
+    setNotice(null);
+
+    const valid = services.filter((row) => row.name.trim().length > 0);
+    if (valid.length === 0) {
+      await skipStep("services");
+      return;
+    }
+    for (const row of valid) {
+      if (Number(row.price) < 0 || Number.isNaN(Number(row.price))) {
+        setError("Service prices must be zero or greater.");
+        return;
+      }
+      if (!Number.isFinite(Number(row.duration)) || Number(row.duration) <= 0) {
+        setError("Service duration must be greater than zero.");
+        return;
+      }
+    }
+
+    setSaving(true);
+    try {
+      let remaining = [...services];
+      for (const row of valid) {
+        await servicesService.addService({
+          name: row.name.trim(),
+          description: "",
+          price: Number(row.price) || 0,
+          duration: Math.max(5, Math.round(Number(row.duration))),
+          category: "Hair",
+          employeeIds: [],
+          active: true,
+        });
+        remaining = remaining.filter((item) => item.key !== row.key);
+        setServices(remaining);
+      }
+      await onboardingService.markStep("services", "completed");
+      await refresh();
+      setNotice("Services saved.");
+      setStepIndex(3);
+    } catch (err: any) {
+      setError(err?.message || "Could not save your services. The saved rows will not be duplicated on retry.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTeam = async () => {
+    setError(null);
+    setNotice(null);
+
+    const valid = staff.filter((row) => row.name.trim().length > 0);
+    if (valid.length === 0) {
+      await skipStep("team");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      let remaining = [...staff];
+      for (const row of valid) {
+        await employeesService.addEmployee({
+          name: row.name.trim(),
+          email: "",
+          phone: row.phone.trim(),
+          role: row.role,
+          status: "active",
+          serviceIds: [],
+          specialties: [],
+          hireDate: new Date(),
+          appointmentsCount: 0,
+          rating: 5,
+          baseSalary: 0,
+          commissionRateServices: 0,
+          commissionRateProducts: 0,
+        });
+        remaining = remaining.filter((item) => item.key !== row.key);
+        setStaff(remaining);
+      }
+      await onboardingService.markStep("team", "completed");
+      await refresh();
+      setNotice("Team saved.");
+      setStepIndex(4);
+    } catch (err: any) {
+      setError(err?.message || "Could not save your team. The saved rows will not be duplicated on retry.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleLogo = async () => {
+    setError(null);
+    setNotice(null);
+
+    const value = logoUrl.trim();
+    if (!value) {
+      await skipStep("logo");
+      return;
+    }
+    if (!/^https?:\/\//i.test(value)) {
+      setError("Logo URL must start with http:// or https://");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await updateShop({ logo_url: value });
+      await onboardingService.markStep("logo", "completed");
+      await refresh();
+      setNotice("Logo saved.");
+      setStepIndex(5);
+    } catch (err: any) {
+      setError(err?.message || "Could not save your logo.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleFinish = async () => {
+    setError(null);
+    setNotice(null);
+    setSaving(true);
+    try {
+      await onboardingService.finishSetup();
+      await refresh();
+      onCompleted?.();
+    } catch (err: any) {
+      setError(err?.message || "Could not finish the setup.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addServicePreset = (preset: { name: string; price: string; duration: string }) => {
+    setServices((current) => [...current, { key: newKey(), ...preset }]);
+  };
+
+  const renderStepIndicator = () => (
+    <div className="rounded-2xl border border-emerald-500/20 bg-slate-900/60 p-3 backdrop-blur-md">
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        {STEPS.map((item, index) => {
+          const done = item.id !== "review" && (isStepResolved(item.id) || skippedSteps.has(item.id as OnboardingStep));
+          const active = index === stepIndex;
+          const reachable = shop || index === 0;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              disabled={!reachable}
+              onClick={() => goToStep(index)}
+              className={`flex flex-col items-center gap-1.5 rounded-xl px-1 py-2 text-[11px] font-medium transition-colors ${
+                active
+                  ? "bg-emerald-500/15 text-white"
+                  : done
+                    ? "text-emerald-300 hover:bg-emerald-500/10"
+                    : "text-slate-400 hover:bg-slate-800/60"
+              } ${reachable ? "" : "cursor-not-allowed opacity-50"}`}
+            >
+              <span
+                className={`flex h-7 w-7 items-center justify-center rounded-full border text-xs font-bold ${
+                  active
+                    ? "border-emerald-400 bg-emerald-500 text-slate-950"
+                    : done
+                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                      : "border-slate-700 bg-slate-800 text-slate-400"
+                }`}
+              >
+                {done ? <Check className="h-3.5 w-3.5" /> : index + 1}
+              </span>
+              <span className="truncate">{item.short}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-800">
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all"
+          style={{ width: `${(resolvedCount / ONBOARDING_STEPS.length) * 100}%` }}
+        />
+      </div>
+    </div>
+  );
+
+  const renderBusiness = () => (
+    <form onSubmit={handleBusiness} className="space-y-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="setup-shop-name" className="text-xs font-semibold text-emerald-100">
+            Shop name <span className="text-red-400">*</span>
+          </Label>
+          <div className="relative">
+            <Store className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400/60" />
+            <Input
+              id="setup-shop-name"
+              value={businessName}
+              onChange={(event) => setBusinessName(event.target.value)}
+              placeholder="e.g. Royal Fade Studio"
+              className="rounded-xl border-emerald-500/25 bg-slate-800/70 pl-9 text-white placeholder:text-slate-500 focus:border-emerald-400"
+              required
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="setup-owner-name" className="text-xs font-semibold text-emerald-100">
+            Owner name <span className="text-red-400">*</span>
+          </Label>
+          <div className="relative">
+            <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400/60" />
+            <Input
+              id="setup-owner-name"
+              value={ownerName}
+              onChange={(event) => setOwnerName(event.target.value)}
+              placeholder="e.g. Karim Benali"
+              className="rounded-xl border-emerald-500/25 bg-slate-800/70 pl-9 text-white placeholder:text-slate-500 focus:border-emerald-400"
+              required
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="setup-phone" className="text-xs font-semibold text-emerald-100">
+            Phone <span className="text-red-400">*</span>
+          </Label>
+          <div className="relative">
+            <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400/60" />
+            <Input
+              id="setup-phone"
+              type="tel"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              placeholder="+213 555 123 456"
+              className="rounded-xl border-emerald-500/25 bg-slate-800/70 pl-9 text-white placeholder:text-slate-500 focus:border-emerald-400"
+              required
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="setup-city" className="text-xs font-semibold text-emerald-100">
+            City <span className="text-red-400">*</span>
+          </Label>
+          <div className="relative">
+            <Building2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400/60" />
+            <Input
+              id="setup-city"
+              value={city}
+              onChange={(event) => setCity(event.target.value)}
+              placeholder="e.g. Algiers"
+              className="rounded-xl border-emerald-500/25 bg-slate-800/70 pl-9 text-white placeholder:text-slate-500 focus:border-emerald-400"
+              required
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="setup-address" className="text-xs font-semibold text-emerald-100">
+            Address <span className="text-[10px] font-normal text-emerald-200/50">Optional</span>
+          </Label>
+          <div className="relative">
+            <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400/60" />
+            <Input
+              id="setup-address"
+              value={address}
+              onChange={(event) => setAddress(event.target.value)}
+              placeholder="e.g. 12 Boulevard Didouche Mourad"
+              className="rounded-xl border-emerald-500/25 bg-slate-800/70 pl-9 text-white placeholder:text-slate-500 focus:border-emerald-400"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="setup-currency" className="text-xs font-semibold text-emerald-100">
+            Currency
+          </Label>
+          <div className="relative">
+            <Wallet className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400/60" />
+            <select
+              id="setup-currency"
+              value={currency}
+              onChange={(event) => setCurrency(event.target.value)}
+              className="w-full rounded-xl border border-emerald-500/25 bg-slate-800/70 py-2 pl-9 pr-3 text-sm text-white transition-colors focus:border-emerald-400 focus:outline-none"
+            >
+              {CURRENCIES.map((code) => (
+                <option key={code} value={code} className="bg-slate-900 text-white">
+                  {code}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between">
+        {onCancel && shop ? (
+          <Button type="button" variant="ghost" onClick={onCancel} className="text-emerald-200/70 hover:bg-emerald-500/10 hover:text-white">
+            Save & exit
+          </Button>
+        ) : (
+          <span />
+        )}
+        <Button
+          type="submit"
+          disabled={busy}
+          className="h-11 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 font-semibold text-white shadow-lg shadow-emerald-600/20 hover:from-emerald-500 hover:to-teal-500"
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : shop ? "Save & continue" : "Create shop & continue"}
+          {!busy && <ArrowRight className="ml-2 h-4 w-4" />}
+        </Button>
+      </div>
+    </form>
+  );
+
+  const renderHours = () => (
+    <div className="space-y-4">
+      <div className="space-y-2">
+        {WEEK_DAYS.map((day) => {
+          const value = hours[day.key] || { open: "09:00", close: "19:00", closed: false };
+          return (
+            <div key={day.key} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-700/70 bg-slate-800/40 px-3 py-2">
+              <span className="w-20 text-xs font-semibold text-emerald-100">{day.label}</span>
+              <Input
+                type="time"
+                value={value.open}
+                disabled={value.closed}
+                onChange={(event) =>
+                  setHours((current) => ({
+                    ...current,
+                    [day.key]: { ...value, open: event.target.value },
+                  }))
+                }
+                className="h-9 w-28 rounded-lg border-emerald-500/25 bg-slate-900/70 text-white disabled:opacity-40"
+              />
+              <span className="text-xs text-emerald-200/50">to</span>
+              <Input
+                type="time"
+                value={value.close}
+                disabled={value.closed}
+                onChange={(event) =>
+                  setHours((current) => ({
+                    ...current,
+                    [day.key]: { ...value, close: event.target.value },
+                  }))
+                }
+                className="h-9 w-28 rounded-lg border-emerald-500/25 bg-slate-900/70 text-white disabled:opacity-40"
+              />
+              <label className="ml-auto flex cursor-pointer items-center gap-2 text-xs text-emerald-200/70">
+                <input
+                  type="checkbox"
+                  checked={value.closed}
+                  onChange={(event) =>
+                    setHours((current) => ({
+                      ...current,
+                      [day.key]: { ...value, closed: event.target.checked },
+                    }))
+                  }
+                  className="h-4 w-4 accent-emerald-500"
+                />
+                Closed
+              </label>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="setup-slot" className="text-xs font-semibold text-emerald-100">
+            Booking spacing (minutes)
+          </Label>
+          <div className="relative">
+            <Timer className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400/60" />
+            <Input
+              id="setup-slot"
+              type="number"
+              min={5}
+              max={240}
+              value={slotInterval}
+              onChange={(event) => setSlotInterval(Number(event.target.value) || 15)}
+              className="rounded-xl border-emerald-500/25 bg-slate-800/70 pl-9 text-white focus:border-emerald-400"
+            />
+          </div>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="setup-tax" className="text-xs font-semibold text-emerald-100">
+            VAT rate (%)
+          </Label>
+          <div className="relative">
+            <Percent className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400/60" />
+            <Input
+              id="setup-tax"
+              type="number"
+              min={0}
+              max={100}
+              step="0.01"
+              value={taxRate}
+              onChange={(event) => setTaxRate(Number(event.target.value) || 0)}
+              className="rounded-xl border-emerald-500/25 bg-slate-800/70 pl-9 text-white focus:border-emerald-400"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between">
+        <Button type="button" variant="ghost" onClick={() => skipStep("hours")} disabled={busy} className="text-emerald-200/70 hover:bg-emerald-500/10 hover:text-white">
+          Skip for now
+        </Button>
+        <Button
+          type="button"
+          onClick={handleHours}
+          disabled={busy}
+          className="h-11 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 font-semibold text-white shadow-lg shadow-emerald-600/20 hover:from-emerald-500 hover:to-teal-500"
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save & continue"}
+          {!busy && <ArrowRight className="ml-2 h-4 w-4" />}
+        </Button>
+      </div>
+    </div>
+  );
+
+  const renderServices = () => (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        {SERVICE_PRESETS.map((preset) => (
+          <button
+            key={preset.name}
+            type="button"
+            onClick={() => addServicePreset(preset)}
+            className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-200 transition-colors hover:bg-emerald-500/20"
+          >
+            <Plus className="mr-1 inline h-3 w-3" />
+            {preset.name} · {preset.duration} min
+          </button>
+        ))}
+      </div>
+
+      {services.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-slate-700 bg-slate-800/30 px-4 py-8 text-center text-sm text-emerald-200/60">
+          Add the services you offer, or skip this step and add them later.
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {services.map((row) => (
+            <div key={row.key} className="grid grid-cols-1 gap-2 rounded-xl border border-slate-700/70 bg-slate-800/40 p-3 sm:grid-cols-[1fr_110px_110px_auto]">
+              <Input
+                value={row.name}
+                onChange={(event) =>
+                  setServices((current) => current.map((item) => (item.key === row.key ? { ...item, name: event.target.value } : item)))
+                }
+                placeholder="Service name"
+                className="h-9 rounded-lg border-emerald-500/25 bg-slate-900/70 text-white"
+              />
+              <Input
+                type="number"
+                min={0}
+                value={row.price}
+                onChange={(event) =>
+                  setServices((current) => current.map((item) => (item.key === row.key ? { ...item, price: event.target.value } : item)))
+                }
+                placeholder={`Price (${currency})`}
+                className="h-9 rounded-lg border-emerald-500/25 bg-slate-900/70 text-white"
+              />
+              <Input
+                type="number"
+                min={5}
+                value={row.duration}
+                onChange={(event) =>
+                  setServices((current) => current.map((item) => (item.key === row.key ? { ...item, duration: event.target.value } : item)))
+                }
+                placeholder="Minutes"
+                className="h-9 rounded-lg border-emerald-500/25 bg-slate-900/70 text-white"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setServices((current) => current.filter((item) => item.key !== row.key))}
+                className="h-9 text-red-300 hover:bg-red-500/10 hover:text-red-200"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => setServices((current) => [...current, { key: newKey(), name: "", price: "0", duration: "30" }])}
+        className="border-emerald-500/30 bg-transparent text-emerald-200 hover:bg-emerald-500/10 hover:text-white"
+      >
+        <Plus className="mr-2 h-4 w-4" />
+        Add a custom service
+      </Button>
+
+      <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between">
+        <Button type="button" variant="ghost" onClick={() => skipStep("services")} disabled={busy} className="text-emerald-200/70 hover:bg-emerald-500/10 hover:text-white">
+          Skip for now
+        </Button>
+        <Button
+          type="button"
+          onClick={handleServices}
+          disabled={busy}
+          className="h-11 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 font-semibold text-white shadow-lg shadow-emerald-600/20 hover:from-emerald-500 hover:to-teal-500"
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save & continue"}
+          {!busy && <ArrowRight className="ml-2 h-4 w-4" />}
+        </Button>
+      </div>
+    </div>
+  );
+
+  const renderTeam = () => (
+    <div className="space-y-4">
+      {staff.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-slate-700 bg-slate-800/30 px-4 py-8 text-center text-sm text-emerald-200/60">
+          Add the barbers or staff who work with you, or skip this step and add them later.
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {staff.map((row) => (
+            <div key={row.key} className="grid grid-cols-1 gap-2 rounded-xl border border-slate-700/70 bg-slate-800/40 p-3 sm:grid-cols-[1fr_1fr_150px_auto]">
+              <Input
+                value={row.name}
+                onChange={(event) =>
+                  setStaff((current) => current.map((item) => (item.key === row.key ? { ...item, name: event.target.value } : item)))
+                }
+                placeholder="Name"
+                className="h-9 rounded-lg border-emerald-500/25 bg-slate-900/70 text-white"
+              />
+              <Input
+                value={row.phone}
+                onChange={(event) =>
+                  setStaff((current) => current.map((item) => (item.key === row.key ? { ...item, phone: event.target.value } : item)))
+                }
+                placeholder="Phone (optional)"
+                className="h-9 rounded-lg border-emerald-500/25 bg-slate-900/70 text-white"
+              />
+              <select
+                value={row.role}
+                onChange={(event) =>
+                  setStaff((current) =>
+                    current.map((item) =>
+                      item.key === row.key ? { ...item, role: event.target.value as StaffDraft["role"] } : item
+                    )
+                  )
+                }
+                className="h-9 rounded-lg border border-emerald-500/25 bg-slate-900/70 px-2 text-sm text-white focus:border-emerald-400 focus:outline-none"
+              >
+                <option value="stylist" className="bg-slate-900 text-white">Barber / stylist</option>
+                <option value="manager" className="bg-slate-900 text-white">Manager</option>
+                <option value="receptionist" className="bg-slate-900 text-white">Receptionist</option>
+              </select>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setStaff((current) => current.filter((item) => item.key !== row.key))}
+                className="h-9 text-red-300 hover:bg-red-500/10 hover:text-red-200"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => setStaff((current) => [...current, { key: newKey(), name: "", phone: "", role: "stylist" }])}
+        className="border-emerald-500/30 bg-transparent text-emerald-200 hover:bg-emerald-500/10 hover:text-white"
+      >
+        <Plus className="mr-2 h-4 w-4" />
+        Add a team member
+      </Button>
+
+      <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between">
+        <Button type="button" variant="ghost" onClick={() => skipStep("team")} disabled={busy} className="text-emerald-200/70 hover:bg-emerald-500/10 hover:text-white">
+          Skip for now
+        </Button>
+        <Button
+          type="button"
+          onClick={handleTeam}
+          disabled={busy}
+          className="h-11 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 font-semibold text-white shadow-lg shadow-emerald-600/20 hover:from-emerald-500 hover:to-teal-500"
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save & continue"}
+          {!busy && <ArrowRight className="ml-2 h-4 w-4" />}
+        </Button>
+      </div>
+    </div>
+  );
+
+  const renderLogo = () => (
+    <div className="space-y-4">
+      <div className="flex items-start gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-200/70">
+        <ImageIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-400" />
+        <p>
+          Logo uploads are not enabled yet. Paste a public image URL, or skip this step and add a logo later from Settings.
+        </p>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="setup-logo" className="text-xs font-semibold text-emerald-100">
+          Logo URL <span className="text-[10px] font-normal text-emerald-200/50">Optional</span>
+        </Label>
+        <Input
+          id="setup-logo"
+          value={logoUrl}
+          onChange={(event) => setLogoUrl(event.target.value)}
+          placeholder="https://example.com/logo.png"
+          className="rounded-xl border-emerald-500/25 bg-slate-800/70 text-white placeholder:text-slate-500 focus:border-emerald-400"
+        />
+      </div>
+
+      {logoUrl.trim() && /^https?:\/\//i.test(logoUrl.trim()) ? (
+        <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-2xl border border-emerald-500/20 bg-slate-800/60">
+          <img src={logoUrl.trim()} alt="Shop logo preview" className="h-full w-full object-cover" />
+        </div>
+      ) : null}
+
+      <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between">
+        <Button type="button" variant="ghost" onClick={() => skipStep("logo")} disabled={busy} className="text-emerald-200/70 hover:bg-emerald-500/10 hover:text-white">
+          Skip for now
+        </Button>
+        <Button
+          type="button"
+          onClick={handleLogo}
+          disabled={busy}
+          className="h-11 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 font-semibold text-white shadow-lg shadow-emerald-600/20 hover:from-emerald-500 hover:to-teal-500"
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save & continue"}
+          {!busy && <ArrowRight className="ml-2 h-4 w-4" />}
+        </Button>
+      </div>
+    </div>
+  );
+
+  const renderReview = () => (
+    <div className="space-y-4">
+      <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300">
+            <Sparkles className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-white">
+              {shop?.name || businessName || "Your shop"} is ready
+            </p>
+            <p className="text-xs text-emerald-200/60">
+              You can change any of these details later from Settings.
             </p>
           </div>
-
-          <div className="flex items-center justify-center gap-2 text-xs text-emerald-400 font-medium">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            <span>Redirecting to Dashboard...</span>
-          </div>
-
-          <Button
-            type="button"
-            onClick={() => onCompleted?.()}
-            className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl shadow-lg"
-          >
-            Go to Dashboard Now
-          </Button>
         </div>
       </div>
-    );
-  }
+
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="rounded-xl border border-slate-700/70 bg-slate-800/40 p-3">
+          <p className="text-[11px] uppercase tracking-wide text-emerald-200/50">Owner</p>
+          <p className="mt-1 text-sm font-medium text-white">{ownerName || profile?.full_name || "—"}</p>
+        </div>
+        <div className="rounded-xl border border-slate-700/70 bg-slate-800/40 p-3">
+          <p className="text-[11px] uppercase tracking-wide text-emerald-200/50">Contact</p>
+          <p className="mt-1 text-sm font-medium text-white">{phone || "—"} · {city || "—"}</p>
+        </div>
+        <div className="rounded-xl border border-slate-700/70 bg-slate-800/40 p-3">
+          <p className="text-[11px] uppercase tracking-wide text-emerald-200/50">Services</p>
+          <p className="mt-1 text-sm font-medium text-white">{servicesCount} saved</p>
+        </div>
+        <div className="rounded-xl border border-slate-700/70 bg-slate-800/40 p-3">
+          <p className="text-[11px] uppercase tracking-wide text-emerald-200/50">Team</p>
+          <p className="mt-1 text-sm font-medium text-white">{employeesCount} saved</p>
+        </div>
+      </div>
+
+      <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between">
+        {onCancel ? (
+          <Button type="button" variant="ghost" onClick={onCancel} className="text-emerald-200/70 hover:bg-emerald-500/10 hover:text-white">
+            Back to dashboard
+          </Button>
+        ) : (
+          <span />
+        )}
+        <Button
+          type="button"
+          onClick={handleFinish}
+          disabled={busy}
+          className="h-11 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 font-semibold text-white shadow-lg shadow-emerald-600/20 hover:from-emerald-500 hover:to-teal-500"
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Finish setup & open dashboard"}
+          {!busy && <ArrowRight className="ml-2 h-4 w-4" />}
+        </Button>
+      </div>
+    </div>
+  );
+
+  const renderStep = () => {
+    switch (step.id) {
+      case "business":
+        return renderBusiness();
+      case "hours":
+        return renderHours();
+      case "services":
+        return renderServices();
+      case "team":
+        return renderTeam();
+      case "logo":
+        return renderLogo();
+      case "review":
+        return renderReview();
+      default:
+        return null;
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white flex flex-col items-center justify-center p-4 md:p-8 relative overflow-hidden">
-      {/* Background ambient lighting */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-32 -left-32 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl" />
-        <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl" />
+    <div className="relative min-h-screen overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 px-4 py-6 text-white sm:px-6 sm:py-10">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -left-32 -top-32 h-96 w-96 rounded-full bg-emerald-500/10 blur-3xl" />
+        <div className="absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-teal-500/10 blur-3xl" />
       </div>
 
-      <div className="relative z-10 w-full max-w-xl space-y-6">
-        
-        {/* Step Progress Indicator */}
-        <div className="bg-slate-900/60 border border-emerald-500/20 rounded-2xl p-4 backdrop-blur-md">
-          <div className="grid grid-cols-3 gap-2 text-center text-xs font-medium">
-            
-            {/* Step 1: Account */}
-            <div className="flex flex-col items-center gap-1.5 text-emerald-400">
-              <div className="w-7 h-7 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
-                <Check className="w-4 h-4" />
-              </div>
-              <span className="font-semibold">1. Account</span>
+      <div className="relative z-10 mx-auto w-full max-w-3xl space-y-5">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium text-emerald-300">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>Secure multi-tenant workspace</span>
             </div>
-
-            {/* Step 2: Business (Active) */}
-            <div className="flex flex-col items-center gap-1.5 text-white">
-              <div className="w-7 h-7 rounded-full bg-emerald-500 text-slate-950 font-bold flex items-center justify-center shadow-md shadow-emerald-500/30">
-                2
-              </div>
-              <span className="font-bold text-emerald-300">2. Business</span>
-            </div>
-
-            {/* Step 3: Complete */}
-            <div className="flex flex-col items-center gap-1.5 text-slate-400">
-              <div className="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-400">
-                3
-              </div>
-              <span>3. Complete</span>
-            </div>
-
+            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              {shop ? "Finish setting up your shop" : "Create your shop"}
+            </h1>
+            <p className="mt-1 max-w-xl text-sm text-emerald-200/70">
+              Step {stepIndex + 1} of {STEPS.length} · {step.title}
+              {step.optional ? " (optional)" : ""}
+            </p>
           </div>
+          {shop ? (
+            <Badge variant="outline" className="hidden border-emerald-500/30 bg-emerald-500/10 text-emerald-300 sm:inline-flex">
+              <CheckCircle2 className="mr-1 h-3 w-3" />
+              {resolvedCount}/5 steps
+            </Badge>
+          ) : null}
         </div>
 
-        {/* Header Titles */}
-        <div className="text-center space-y-2">
-          <div className="inline-flex p-3 bg-emerald-500/15 text-emerald-400 rounded-2xl mb-1 border border-emerald-500/30 shadow-lg shadow-emerald-500/15">
-            <Scissors className="w-7 h-7" />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-            Create your business profile
-          </h1>
-          <p className="text-sm text-emerald-200/70 max-w-md mx-auto">
-            Tell us a little about your business to get started.
-          </p>
-        </div>
+        {renderStepIndicator()}
 
-        {/* Error notification banner */}
-        {(customError || shopError) && (
-          <div className="flex items-center gap-3 p-4 rounded-xl bg-red-500/15 border border-red-500/30 text-red-200 animate-in fade-in">
-            <AlertCircle className="w-5 h-5 flex-shrink-0 text-red-400" />
-            <div className="text-sm font-medium">{customError || shopError}</div>
+        {(error || initialError) && (
+          <div className="flex items-start gap-3 rounded-xl border border-red-500/30 bg-red-500/15 p-4 text-red-200">
+            <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-red-400" />
+            <div className="text-sm font-medium">{error || initialError}</div>
           </div>
         )}
 
-        {/* Form Card */}
-        <Card className="border-emerald-500/20 bg-slate-900/80 backdrop-blur-xl shadow-2xl rounded-2xl overflow-hidden">
-          <CardHeader className="pb-4 border-b border-emerald-500/15">
-            <div className="flex items-center justify-between">
+        {notice && (
+          <div className="flex items-start gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/15 p-4 text-emerald-100">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 flex-shrink-0 text-emerald-400" />
+            <div className="text-sm font-medium">{notice}</div>
+          </div>
+        )}
+
+        <Card className="overflow-hidden rounded-2xl border-emerald-500/20 bg-slate-900/80 shadow-2xl backdrop-blur-xl">
+          <CardHeader className="border-b border-emerald-500/15 pb-4">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-white">
-                <Store className="w-5 h-5 text-emerald-400" />
-                <CardTitle className="text-base sm:text-lg text-white">Business Information</CardTitle>
+                {step.id === "business" ? <Store className="h-5 w-5 text-emerald-400" /> : null}
+                {step.id === "hours" ? <Clock className="h-5 w-5 text-emerald-400" /> : null}
+                {step.id === "services" ? <Scissors className="h-5 w-5 text-emerald-400" /> : null}
+                {step.id === "team" ? <Users className="h-5 w-5 text-emerald-400" /> : null}
+                {step.id === "logo" ? <ImageIcon className="h-5 w-5 text-emerald-400" /> : null}
+                {step.id === "review" ? <Sparkles className="h-5 w-5 text-emerald-400" /> : null}
+                <CardTitle className="text-base text-white sm:text-lg">{step.title}</CardTitle>
               </div>
-              <Badge variant="outline" className="text-xs border-emerald-500/30 text-emerald-300 bg-emerald-500/10">
-                <ShieldCheck className="w-3 h-3 mr-1 text-emerald-400" />
-                Secured Workspace
-              </Badge>
+              {step.optional ? (
+                <Badge variant="outline" className="border-slate-600 bg-slate-800/60 text-[10px] text-slate-300">
+                  Optional
+                </Badge>
+              ) : null}
             </div>
             <CardDescription className="text-xs text-emerald-200/60">
-              Fill in your contact and establishment details to initialize your shop dashboard.
+              {step.id === "business"
+                ? "The name, owner and contact details clients will see."
+                : step.id === "hours"
+                  ? "These hours drive the public booking slots."
+                  : step.id === "services"
+                    ? "Prices and durations are stored in your shop catalog."
+                    : step.id === "team"
+                      ? "Add the barbers and employees who take appointments."
+                      : step.id === "logo"
+                        ? "Give the dashboard and public page a recognizable logo."
+                        : "Review the setup and open your dashboard."}
             </CardDescription>
           </CardHeader>
-
-          <CardContent className="pt-6">
-            <form onSubmit={handleSubmit} className="space-y-4">
-              
-              {/* Row 1: Your Name (Required) & Business Name (Required) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                
-                {/* 1. Owner / Account Name */}
-                <div className="space-y-1.5">
-                  <Label htmlFor="your-name" className="text-xs font-semibold text-emerald-100">
-                    Your Name <span className="text-red-400">*</span>
-                  </Label>
-                  <div className="relative">
-                    <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-400/60" />
-                    <Input
-                      id="your-name"
-                      type="text"
-                      placeholder="e.g. Karim Benali"
-                      value={yourName}
-                      onChange={(e) => setYourName(e.target.value)}
-                      className="pl-9 bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
-                      required
-                    />
-                  </div>
-                </div>
-
-                {/* 2. Business Name */}
-                <div className="space-y-1.5">
-                  <Label htmlFor="business-name" className="text-xs font-semibold text-emerald-100">
-                    Business Name <span className="text-red-400">*</span>
-                  </Label>
-                  <div className="relative">
-                    <Store className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-400/60" />
-                    <Input
-                      id="business-name"
-                      type="text"
-                      placeholder="e.g. Royal Fade Studio"
-                      value={businessName}
-                      onChange={(e) => setBusinessName(e.target.value)}
-                      className="pl-9 bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
-                      required
-                    />
-                  </div>
-                </div>
-
-              </div>
-
-              {/* Row 2: Phone Number (Required) & City (Required) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                
-                {/* 3. Phone Number */}
-                <div className="space-y-1.5">
-                  <Label htmlFor="phone-number" className="text-xs font-semibold text-emerald-100">
-                    Phone Number <span className="text-red-400">*</span>
-                  </Label>
-                  <div className="relative">
-                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-400/60" />
-                    <Input
-                      id="phone-number"
-                      type="tel"
-                      placeholder="e.g. +213 555 123 456"
-                      value={phoneNumber}
-                      onChange={(e) => setPhoneNumber(e.target.value)}
-                      className="pl-9 bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
-                      required
-                    />
-                  </div>
-                </div>
-
-                {/* 4. City */}
-                <div className="space-y-1.5">
-                  <Label htmlFor="city" className="text-xs font-semibold text-emerald-100">
-                    City <span className="text-red-400">*</span>
-                  </Label>
-                  <div className="relative">
-                    <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-400/60" />
-                    <Input
-                      id="city"
-                      type="text"
-                      placeholder="e.g. Algiers"
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      className="pl-9 bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
-                      required
-                    />
-                  </div>
-                </div>
-
-              </div>
-
-              {/* Row 3: Business Address (Optional) */}
-              <div className="space-y-1.5">
-                <Label htmlFor="business-address" className="text-xs font-semibold text-emerald-100 flex items-center justify-between">
-                  <span>Business Address</span>
-                  <span className="text-slate-400 text-[11px] font-normal">Optional</span>
-                </Label>
-                <div className="relative">
-                  <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-400/60" />
-                  <Input
-                    id="business-address"
-                    type="text"
-                    placeholder="e.g. 12 Boulevard Didouche Mourad"
-                    value={businessAddress}
-                    onChange={(e) => setBusinessAddress(e.target.value)}
-                    className="pl-9 bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
-                  />
-                </div>
-              </div>
-
-              {/* Row 4: Business Type (Optional) */}
-              <div className="space-y-1.5">
-                <Label htmlFor="business-type" className="text-xs font-semibold text-emerald-100 flex items-center justify-between">
-                  <span>Business Type</span>
-                  <span className="text-slate-400 text-[11px] font-normal">Optional</span>
-                </Label>
-                <div className="relative">
-                  <Layers className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-400/60 pointer-events-none" />
-                  <select
-                    id="business-type"
-                    value={businessType}
-                    onChange={(e) => setBusinessType(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 bg-slate-800/70 border border-emerald-500/25 focus:border-emerald-400 text-white rounded-xl text-sm focus:outline-none transition-colors"
-                  >
-                    <option value="Barber Shop" className="bg-slate-900 text-white">Barber Shop</option>
-                    <option value="Hair Salon" className="bg-slate-900 text-white">Hair Salon</option>
-                    <option value="Beauty Salon" className="bg-slate-900 text-white">Beauty Salon</option>
-                    <option value="Other" className="bg-slate-900 text-white">Other</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Submit Action Button */}
-              <div className="pt-3">
-                <Button
-                  type="submit"
-                  disabled={loading || shopSaving}
-                  className="w-full h-12 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-semibold rounded-xl shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 group transition-all"
-                >
-                  {loading || shopSaving ? (
-                    <>
-                      <Loader2 className="w-5 h-5 animate-spin text-emerald-200" />
-                      <span>Creating Profile & Workspace...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Complete Setup & Open Dashboard</span>
-                      <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                    </>
-                  )}
-                </Button>
-              </div>
-
-            </form>
-          </CardContent>
+          <CardContent className="pt-5">{renderStep()}</CardContent>
         </Card>
 
-        {/* Security & Tenant note */}
-        <p className="text-center text-xs text-emerald-300/60">
-          Your shop is secured with PostgreSQL Row-Level Security (RLS) linked to your verified account.
-        </p>
+        {stepIndex > 0 ? (
+          <div className="flex justify-start">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => goToStep(stepIndex - 1)}
+              className="text-emerald-200/70 hover:bg-emerald-500/10 hover:text-white"
+            >
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back
+            </Button>
+          </div>
+        ) : null}
       </div>
     </div>
   );
