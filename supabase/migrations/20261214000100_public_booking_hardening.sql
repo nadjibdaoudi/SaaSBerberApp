@@ -501,20 +501,29 @@ begin
     hashtextextended(p_shop_id::text || ':' || v_identity, 0)
   );
 
-  if v_phone_key is not null or v_email is not null then
+  -- Phone is the stronger identity: a shared family email must never pull a
+  -- booking onto a different person's phone number. Only fall back to email
+  -- when no client owns that phone yet.
+  if v_phone_key is not null then
     select c.id
       into v_client_id
       from public.clients c
      where c.shop_id = p_shop_id
-       and (
-         (v_phone_key is not null
-           and (case
-                  when length(regexp_replace(coalesce(c.phone, ''), '\D', '', 'g')) >= 9
-                    then right(regexp_replace(coalesce(c.phone, ''), '\D', '', 'g'), 9)
-                  else regexp_replace(coalesce(c.phone, ''), '\D', '', 'g')
-                end) = v_phone_key)
-         or (v_email is not null and lower(coalesce(c.email, '')) = v_email)
-       )
+       and (case
+              when length(regexp_replace(coalesce(c.phone, ''), '\D', '', 'g')) >= 9
+                then right(regexp_replace(coalesce(c.phone, ''), '\D', '', 'g'), 9)
+              else regexp_replace(coalesce(c.phone, ''), '\D', '', 'g')
+            end) = v_phone_key
+     order by c.created_at asc
+     limit 1;
+  end if;
+
+  if v_client_id is null and v_email is not null then
+    select c.id
+      into v_client_id
+      from public.clients c
+     where c.shop_id = p_shop_id
+       and lower(coalesce(c.email, '')) = v_email
      order by c.created_at asc
      limit 1;
   end if;
