@@ -64,7 +64,7 @@ export default async function handler(req, res) {
     // Returning an empty grid is clearer than offering slots nobody can take.
     if (serviceId && allEmployees.length > 0 && employees.length === 0) {
       return json(res, 200, {
-        shop: { id: shop.id, name: shop.name, slug: shop.slug },
+        shop: { id: shop.id, name: shop.name, slug: shop.slug, currency: shop.currency || 'DZD' },
         date: date || getNowInZone(shop.timezone).date,
         closed: false,
         barberOff: false,
@@ -91,7 +91,7 @@ export default async function handler(req, res) {
             .filter((time) => !isPastSlot(today, time, shop));
 
       return json(res, 200, {
-        shop: { id: shop.id, name: shop.name, slug: shop.slug },
+        shop: { id: shop.id, name: shop.name, slug: shop.slug, currency: shop.currency || 'DZD' },
         date: today,
         closed: day.closed,
         open: day.open,
@@ -125,7 +125,7 @@ export default async function handler(req, res) {
     });
 
     return json(res, 200, {
-      shop: { id: shop.id, name: shop.name, slug: shop.slug },
+      shop: { id: shop.id, name: shop.name, slug: shop.slug, currency: shop.currency || 'DZD' },
       date,
       day: dayOfWeek(date),
       closed: result.closed,

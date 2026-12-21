@@ -117,7 +117,7 @@ async function cancelBooking(supabase, shop, req, body) {
       ok: true,
       id: appointment.id,
       status: 'cancelled',
-      shop: { id: shop.id, name: shop.name, slug: shop.slug },
+      shop: { id: shop.id, name: shop.name, slug: shop.slug, currency: shop.currency || 'DZD' },
     },
   };
 }
@@ -338,7 +338,7 @@ export default async function handler(req, res) {
       status: row.status,
       duration: row.duration,
       barberName: employee?.name || null,
-      shop: { id: shop.id, name: shop.name, slug: shop.slug },
+      shop: { id: shop.id, name: shop.name, slug: shop.slug, currency: shop.currency || 'DZD' },
       message: 'Booking created and visible in SaaS dashboard.',
     });
   } catch (err) {

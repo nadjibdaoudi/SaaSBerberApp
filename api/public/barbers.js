@@ -43,7 +43,7 @@ export default async function handler(req, res) {
     const employees = filterServiceEmployees(data || [], service);
 
     return json(res, 200, {
-      shop: { id: shop.id, name: shop.name, slug: shop.slug },
+      shop: { id: shop.id, name: shop.name, slug: shop.slug, currency: shop.currency || 'DZD' },
       barbers: employees.map((e) => ({
         id: e.id,
         name: e.name,
