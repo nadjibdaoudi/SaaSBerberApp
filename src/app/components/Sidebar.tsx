@@ -2,6 +2,7 @@ import { useState } from "react";
 import { cn } from "./ui/utils";
 import { useProfile } from "../../hooks/useProfile";
 import { useShopContext } from "../../contexts/ShopContext";
+import { useI18n } from "../../i18n";
 import {
   LayoutDashboard,
   Package,
@@ -33,12 +34,13 @@ export function Sidebar({ currentPage, onPageChange }: SidebarProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const { profile } = useProfile();
   const { shop } = useShopContext();
+  const { t } = useI18n();
 
   const shopTitle = shop?.name || "Barber Hub";
-  const shopSubtitle = shop?.city ? `${shop.city}, ${shop.country || "Algeria"}` : "Salon Management";
+  const shopSubtitle = shop?.city ? `${shop.city}, ${shop.country || t("Algeria")}` : t("Salon Management");
 
   const displayName = profile?.full_name || "Liam Gallagher";
-  const displayRole = "Shop Owner";
+  const displayRole = t("Shop Owner");
   const displayAvatar = profile?.avatar_url || "";
 
   const getInitials = (name: string) => {
@@ -168,7 +170,7 @@ export function Sidebar({ currentPage, onPageChange }: SidebarProps) {
   ];
 
   return (
-    <div className="ml-6 my-6">
+    <div className="ms-6 my-6">
       <div 
         className={cn(
           "flex flex-col h-[calc(100vh-3rem)] transition-all duration-300 ease-in-out rounded-3xl",
@@ -181,8 +183,8 @@ export function Sidebar({ currentPage, onPageChange }: SidebarProps) {
           {/* Toggle button - always visible */}
           <button
             onClick={() => setIsExpanded(!isExpanded)}
-            className="absolute top-4 right-4 w-8 h-8 bg-sidebar-accent/50 hover:bg-sidebar-primary/80 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-110 group/toggle"
-            title={isExpanded ? "Collapse sidebar" : "Expand sidebar"}
+            className="absolute top-4 end-4 w-8 h-8 bg-sidebar-accent/50 hover:bg-sidebar-primary/80 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-110 group/toggle"
+            title={isExpanded ? t("Collapse sidebar") : t("Expand sidebar")}
           >
             {isExpanded ? (
               <ChevronLeft className="w-4 h-4 text-sidebar-foreground/80 group-hover/toggle:text-sidebar-primary-foreground transition-colors" />
@@ -215,7 +217,7 @@ export function Sidebar({ currentPage, onPageChange }: SidebarProps) {
                 {isExpanded && (
                   <div className="px-4 py-1">
                     <h3 className="text-sidebar-foreground/60 text-[10px] font-semibold tracking-wider uppercase">
-                      {group.label}
+                      {t(group.label)}
                     </h3>
                   </div>
                 )}
@@ -262,11 +264,11 @@ export function Sidebar({ currentPage, onPageChange }: SidebarProps) {
                                   ? "text-sidebar-primary-foreground"
                                   : "text-sidebar-accent-foreground/90 group-hover:text-sidebar-primary-foreground"
                               )}>
-                                {item.name}
+                                {t(item.name)}
                               </div>
                               {isActive && (
                                 <div className="text-xs text-sidebar-primary-foreground/70 mt-0.5 whitespace-nowrap">
-                                  {item.description}
+                                  {t(item.description)}
                                 </div>
                               )}
                             </div>
@@ -276,21 +278,21 @@ export function Sidebar({ currentPage, onPageChange }: SidebarProps) {
                           {isActive && !isExpanded && (
                             <>
                               <div className="absolute inset-0 rounded-full bg-sidebar-primary opacity-20 animate-pulse" />
-                              <div className="absolute -right-2 top-1/2 -translate-y-1/2 w-1 h-6 bg-sidebar-primary rounded-l-full" />
+                              <div className="absolute -end-2 top-1/2 -translate-y-1/2 w-1 h-6 bg-sidebar-primary rounded-l-full" />
                             </>
                           )}
 
                           {/* Active indicator for expanded state */}
                           {isActive && isExpanded && (
-                            <div className="absolute right-2 top-1/2 -translate-y-1/2 w-2 h-2 bg-sidebar-primary-foreground rounded-full animate-pulse" />
+                            <div className="absolute end-2 top-1/2 -translate-y-1/2 w-2 h-2 bg-sidebar-primary-foreground rounded-full animate-pulse" />
                           )}
                         </button>
 
                         {/* Tooltip for collapsed state */}
                         {!isExpanded && (
-                          <div className="absolute left-full ml-4 px-3 py-2 bg-gradient-to-br from-sidebar-primary to-sidebar-primary/90 text-sidebar-primary-foreground rounded-xl opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none whitespace-nowrap z-50 shadow-lg transform translate-x-2 group-hover:translate-x-0">
-                            <div className="font-medium text-sm">{item.name}</div>
-                            <div className="text-xs opacity-75 mt-1">{item.description}</div>
+                          <div className="absolute start-full ms-4 px-3 py-2 bg-gradient-to-br from-sidebar-primary to-sidebar-primary/90 text-sidebar-primary-foreground rounded-xl opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none whitespace-nowrap z-50 shadow-lg transform translate-x-2 group-hover:translate-x-0">
+                            <div className="font-medium text-sm">{t(item.name)}</div>
+                            <div className="text-xs opacity-75 mt-1">{t(item.description)}</div>
                             {/* Tooltip arrow */}
                             <div className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1 w-2 h-2 bg-sidebar-primary rotate-45" />
                           </div>
@@ -310,7 +312,7 @@ export function Sidebar({ currentPage, onPageChange }: SidebarProps) {
             <div 
               className="w-12 h-12 bg-gradient-to-br from-sidebar-primary to-sidebar-primary/80 rounded-full flex items-center justify-center shadow-lg hover:scale-110 transition-all duration-300 cursor-pointer overflow-hidden"
               onClick={() => onPageChange("settings")}
-              title="View Profile Settings"
+              title={t("View Profile Settings")}
             >
               {displayAvatar ? (
                 <img
@@ -330,7 +332,7 @@ export function Sidebar({ currentPage, onPageChange }: SidebarProps) {
             
             {/* Profile tooltip for collapsed state */}
             {!isExpanded && (
-              <div className="absolute left-full ml-4 px-3 py-2 bg-gradient-to-br from-sidebar-primary to-sidebar-primary/90 text-sidebar-primary-foreground rounded-xl opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none whitespace-nowrap z-50 shadow-lg transform translate-x-2 group-hover:translate-x-0">
+              <div className="absolute start-full ms-4 px-3 py-2 bg-gradient-to-br from-sidebar-primary to-sidebar-primary/90 text-sidebar-primary-foreground rounded-xl opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none whitespace-nowrap z-50 shadow-lg transform translate-x-2 group-hover:translate-x-0">
                 <div className="font-medium text-sm">{displayName}</div>
                 <div className="text-xs opacity-75 mt-1">{displayRole}</div>
                 {/* Tooltip arrow */}

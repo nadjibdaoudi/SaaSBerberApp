@@ -11,8 +11,10 @@ import { Product, productsService } from "../../services/supabase/products.servi
 import { useToast } from "../../hooks/useToast";
 import { ToastContainer } from "../../components/ToastContainer";
 import { useShopContext } from "../../contexts/ShopContext";
+import { useI18n } from "../../i18n";
 
 export function Products() {
+  const { t } = useI18n();
   const { shop } = useShopContext();
   const [products, setProducts] = useState<Product[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -42,12 +44,12 @@ export function Products() {
   const columns: Column<Product>[] = [
     {
       key: "sku",
-      label: "SKU",
+      label: t("SKU"),
       sortable: true,
     },
     {
       key: "name",
-      label: "Product Name",
+      label: t("Product Name"),
       sortable: true,
       render: (product) => (
         <div className="flex items-center gap-2">
@@ -58,7 +60,7 @@ export function Products() {
     },
     {
       key: "category",
-      label: "Category",
+      label: t("Category"),
       sortable: true,
       render: (product) => (
         <Badge variant="outline">{product.category}</Badge>
@@ -66,7 +68,7 @@ export function Products() {
     },
     {
       key: "price",
-      label: "Price",
+      label: t("Price"),
       sortable: true,
       render: (product) => (
         <div>
@@ -81,7 +83,7 @@ export function Products() {
     },
     {
       key: "stock",
-      label: "Stock",
+      label: t("Stock"),
       sortable: true,
       render: (product) => (
         <div className="flex items-center gap-2">
@@ -94,23 +96,28 @@ export function Products() {
     },
     {
       key: "status",
-      label: "Status",
+      label: t("Status"),
       render: (product) => {
         const statusConfig = {
           "in-stock": "bg-green-500/10 text-green-600 border-green-500/20",
           "low-stock": "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
           "out-of-stock": "bg-red-500/10 text-red-600 border-red-500/20",
         };
+        const statusLabel: Record<string, string> = {
+          "in-stock": "in stock",
+          "low-stock": "low stock",
+          "out-of-stock": "out of stock",
+        };
         return (
           <Badge variant="outline" className={statusConfig[product.status]}>
-            {product.status.replace("-", " ")}
+            {t(statusLabel[product.status] || product.status)}
           </Badge>
         );
       },
     },
     {
       key: "actions",
-      label: "Actions",
+      label: t("Actions"),
       render: (product) => (
         <div className="flex items-center gap-2">
           <Button
@@ -145,14 +152,14 @@ export function Products() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this product?")) return;
+    if (!confirm(t("Are you sure you want to delete this product?"))) return;
 
     try {
       await productsService.deleteProduct(id);
-      showToast("Product deleted successfully", "success");
+      showToast(t("Product deleted successfully"), "success");
     } catch (error: any) {
       console.error("Failed to delete product:", error);
-      showToast(error.message || "Failed to delete product", "error");
+      showToast(error.message || t("Failed to delete product"), "error");
     }
   };
 
@@ -163,11 +170,11 @@ export function Products() {
     const name = formData.name?.trim();
     const sku = formData.sku?.trim();
     if (!name || !sku) {
-      showToast("Product name and SKU are required", "warning");
+      showToast(t("Product name and SKU are required"), "warning");
       return;
     }
     if ((formData.price ?? 0) < 0 || (formData.stock ?? 0) < 0) {
-      showToast("Price and stock cannot be negative", "warning");
+      showToast(t("Price and stock cannot be negative"), "warning");
       return;
     }
 
@@ -186,17 +193,17 @@ export function Products() {
       setSaving(true);
       if (editingProduct && editingProduct.id) {
         await productsService.updateProduct(editingProduct.id, payload);
-        showToast("Product updated successfully", "success");
+        showToast(t("Product updated successfully"), "success");
       } else {
         await productsService.addProduct(payload as Omit<Product, "id">);
-        showToast("Product created successfully", "success");
+        showToast(t("Product created successfully"), "success");
       }
       setIsModalOpen(false);
       setEditingProduct(null);
       setFormData({});
     } catch (error: any) {
       console.error("Failed to save product:", error);
-      showToast(error.message || "Failed to save product", "error");
+      showToast(error.message || t("Failed to save product"), "error");
     } finally {
       setSaving(false);
     }
@@ -211,20 +218,20 @@ export function Products() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Products</h1>
+        <h1 className="text-3xl font-bold text-foreground">{t("Products")}</h1>
         <p className="text-muted-foreground mt-1">
-          Manage your product inventory, pricing, and stock levels
+          {t("Manage your product inventory, pricing, and stock levels")}
         </p>
       </div>
 
       <DataTable
         data={products}
         columns={columns}
-        searchPlaceholder="Search products..."
+        searchPlaceholder={t("Search products...")}
         actions={
           <Button onClick={openAddModal}>
             <Plus className="w-4 h-4 mr-2" />
-            Add Product
+            {t("Add Product")}
           </Button>
         }
       />
@@ -232,15 +239,15 @@ export function Products() {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingProduct ? "Edit Product" : "Add New Product"}
-        description="Fill in the product details below"
+        title={editingProduct ? t("Edit Product") : t("Add New Product")}
+        description={t("Fill in the product details below")}
         footer={
           <>
             <Button variant="outline" onClick={() => setIsModalOpen(false)}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button onClick={() => void handleSubmit()} disabled={saving}>
-              {saving ? "Saving..." : editingProduct ? "Update Product" : "Create Product"}
+              {saving ? t("Saving...") : editingProduct ? t("Update Product") : t("Create Product")}
             </Button>
           </>
         }
@@ -248,7 +255,7 @@ export function Products() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="name">Product Name</Label>
+              <Label htmlFor="name">{t("Product Name")}</Label>
               <Input
                 id="name"
                 value={formData.name || ""}
@@ -257,7 +264,7 @@ export function Products() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="sku">SKU</Label>
+              <Label htmlFor="sku">{t("SKU")}</Label>
               <Input
                 id="sku"
                 value={formData.sku || ""}
@@ -268,18 +275,18 @@ export function Products() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="category">Category</Label>
+            <Label htmlFor="category">{t("Category")}</Label>
             <Select
               value={formData.category || ""}
               onValueChange={(value) => setFormData({ ...formData, category: value })}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Select category" />
+                <SelectValue placeholder={t("Select category")} />
               </SelectTrigger>
               <SelectContent>
                 {categories.map((cat) => (
                   <SelectItem key={cat} value={cat}>
-                    {cat}
+                    {t(cat)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -288,7 +295,7 @@ export function Products() {
 
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="price">Price ({currency})</Label>
+              <Label htmlFor="price">{t("Price ({currency})", { currency })}</Label>
               <Input
                 id="price"
                 type="number"
@@ -301,7 +308,7 @@ export function Products() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="stock">Stock</Label>
+              <Label htmlFor="stock">{t("Stock")}</Label>
               <Input
                 id="stock"
                 type="number"
@@ -313,7 +320,7 @@ export function Products() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="discount">Discount (%)</Label>
+              <Label htmlFor="discount">{t("Discount (%)")}</Label>
               <Input
                 id="discount"
                 type="number"

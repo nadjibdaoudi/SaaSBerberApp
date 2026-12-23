@@ -1,4 +1,5 @@
 import { Toast } from "../hooks/useToast";
+import { useI18n } from "../i18n";
 import { CheckCircle, XCircle, Info, AlertTriangle, X } from "lucide-react";
 
 interface ToastContainerProps {
@@ -7,6 +8,7 @@ interface ToastContainerProps {
 }
 
 export function ToastContainer({ toasts, onRemove }: ToastContainerProps) {
+  const { t } = useI18n();
   const getIcon = (type: Toast["type"]) => {
     switch (type) {
       case "success":
@@ -36,7 +38,7 @@ export function ToastContainer({ toasts, onRemove }: ToastContainerProps) {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed top-4 right-4 z-50 space-y-2">
+    <div className="fixed top-4 end-4 z-50 space-y-2">
       {toasts.map((toast) => (
         <div
           key={toast.id}
@@ -48,6 +50,7 @@ export function ToastContainer({ toasts, onRemove }: ToastContainerProps) {
           <p className="flex-1 text-sm font-medium text-foreground">{toast.message}</p>
           <button
             onClick={() => onRemove(toast.id)}
+            aria-label={t('Close')}
             className="p-1 hover:bg-black/10 rounded transition-colors"
           >
             <X className="w-4 h-4" />

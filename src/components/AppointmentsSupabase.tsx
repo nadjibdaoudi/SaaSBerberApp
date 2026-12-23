@@ -14,8 +14,23 @@ import { servicesService, Service } from "../services/supabase/services.service"
 import { employeesService, Employee } from "../services/supabase/employees.service";
 import { useToast } from "../hooks/useToast";
 import { ToastContainer } from "./ToastContainer";
+import { useI18n } from "../i18n";
 
 export function AppointmentsSupabase() {
+  const { t } = useI18n();
+  const appointmentStatusLabel: Record<string, string> = {
+    pending: "Pending",
+    confirmed: "Confirmed",
+    completed: "Completed",
+    cancelled: "Cancelled",
+  };
+  const roleLabel: Record<string, string> = {
+    admin: "Admin",
+    manager: "Manager",
+    stylist: "Stylist",
+    technician: "Technician",
+    receptionist: "Receptionist",
+  };
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [services, setServices] = useState<Service[]>([]);
@@ -75,16 +90,16 @@ export function AppointmentsSupabase() {
 
     return {
       ...apt,
-      clientName: client?.name || "Unknown Client",
-      serviceName: service?.name || "Unknown Service",
-      employeeName: employee?.name || "Unknown Employee",
+      clientName: client?.name || t("Unknown Client"),
+      serviceName: service?.name || t("Unknown Service"),
+      employeeName: employee?.name || t("Unknown Employee"),
     };
   });
 
   const columns: Column<Appointment>[] = [
     {
       key: "date",
-      label: "Date & Time",
+      label: t("Date & Time"),
       sortable: true,
       render: (appointment) => (
         <div>
@@ -92,18 +107,18 @@ export function AppointmentsSupabase() {
             <CalendarIcon className="w-4 h-4 text-muted-foreground" />
             {appointment.date
               ? new Date(appointment.date).toLocaleDateString()
-              : "N/A"}
+              : t("N/A")}
           </div>
           <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
             <Clock className="w-3 h-3" />
-            {appointment.time} ({appointment.duration} min)
+            {appointment.time} ({t("{duration} min", { duration: appointment.duration })})
           </div>
         </div>
       ),
     },
     {
       key: "clientName",
-      label: "Client",
+      label: t("Client"),
       sortable: true,
       render: (appointment) => (
         <div className="flex items-center gap-2">
@@ -114,7 +129,7 @@ export function AppointmentsSupabase() {
     },
     {
       key: "serviceName",
-      label: "Service",
+      label: t("Service"),
       sortable: true,
       render: (appointment) => (
         <div className="flex items-center gap-2">
@@ -125,7 +140,7 @@ export function AppointmentsSupabase() {
     },
     {
       key: "employeeName",
-      label: "Staff",
+      label: t("Staff"),
       sortable: true,
       render: (appointment) => (
         <Badge variant="outline">{appointment.employeeName}</Badge>
@@ -133,7 +148,7 @@ export function AppointmentsSupabase() {
     },
     {
       key: "price",
-      label: "Price",
+      label: t("Price"),
       sortable: true,
       render: (appointment) => (
         <span className="font-medium">${appointment.price.toFixed(2)}</span>
@@ -141,7 +156,7 @@ export function AppointmentsSupabase() {
     },
     {
       key: "status",
-      label: "Status",
+      label: t("Status"),
       render: (appointment) => {
         const statusConfig = {
           pending: {
@@ -166,14 +181,14 @@ export function AppointmentsSupabase() {
         return (
           <Badge variant="outline" className={config.bg}>
             <Icon className="w-3 h-3 mr-1" />
-            {appointment.status}
+            {t(appointmentStatusLabel[appointment.status] || appointment.status)}
           </Badge>
         );
       },
     },
     {
       key: "actions",
-      label: "Actions",
+      label: t("Actions"),
       render: (appointment) => (
         <div className="flex items-center gap-2">
           {appointment.status === "pending" && (
@@ -185,7 +200,7 @@ export function AppointmentsSupabase() {
                 updateStatus(appointment.id!, "confirmed");
               }}
             >
-              Confirm
+              {t("Confirm")}
             </Button>
           )}
           {appointment.status === "confirmed" && (
@@ -197,7 +212,7 @@ export function AppointmentsSupabase() {
                 updateStatus(appointment.id!, "completed");
               }}
             >
-              Complete
+              {t("Complete")}
             </Button>
           )}
           {(appointment.status === "pending" || appointment.status === "confirmed") && (
@@ -209,7 +224,7 @@ export function AppointmentsSupabase() {
                 updateStatus(appointment.id!, "cancelled");
               }}
             >
-              Cancel
+              {t("Cancel")}
             </Button>
           )}
           <Button
@@ -220,10 +235,10 @@ export function AppointmentsSupabase() {
               e.stopPropagation();
               setDeleteTarget(appointment);
             }}
-            title="Delete appointment"
+            title={t("Delete appointment")}
           >
             <Trash2 className="w-4 h-4" />
-            Delete
+            {t("Delete")}
           </Button>
         </div>
       ),
@@ -233,11 +248,11 @@ export function AppointmentsSupabase() {
   const updateStatus = async (id: string, status: Appointment["status"]) => {
     try {
       await appointmentsService.updateAppointmentStatus(id, status);
-      showToast(`Appointment ${status}`, "success");
+      showToast(t("Appointment {status}", { status: t(appointmentStatusLabel[status] || status) }), "success");
     } catch (error) {
       console.error("Error updating status:", error);
       showToast(
-        error instanceof Error ? error.message : "Failed to update status",
+        error instanceof Error ? error.message : t("Failed to update status"),
         "error"
       );
     }
@@ -248,12 +263,12 @@ export function AppointmentsSupabase() {
     setDeleting(true);
     try {
       await appointmentsService.deleteAppointment(deleteTarget.id);
-      showToast("Appointment deleted", "success");
+      showToast(t("Appointment deleted"), "success");
       setDeleteTarget(null);
     } catch (error) {
       console.error("Error deleting appointment:", error);
       showToast(
-        error instanceof Error ? error.message : "Failed to delete appointment",
+        error instanceof Error ? error.message : t("Failed to delete appointment"),
         "error"
       );
     } finally {
@@ -268,7 +283,7 @@ export function AppointmentsSupabase() {
     try {
       // Validate required fields
       if (!formData.clientId || !formData.serviceId || !formData.employeeId) {
-        showToast("Please select client, service, and staff", "warning");
+        showToast(t("Please select client, service, and staff"), "warning");
         setSubmitting(false);
         return;
       }
@@ -292,10 +307,10 @@ export function AppointmentsSupabase() {
           editingAppointment.id!,
           appointmentData
         );
-        showToast("Appointment updated successfully", "success");
+        showToast(t("Appointment updated successfully"), "success");
       } else {
         await appointmentsService.addAppointment(appointmentData);
-        showToast("Appointment created successfully", "success");
+        showToast(t("Appointment created successfully"), "success");
       }
 
       setIsModalOpen(false);
@@ -304,7 +319,7 @@ export function AppointmentsSupabase() {
     } catch (error) {
       console.error("Error saving appointment:", error);
       showToast(
-        error instanceof Error ? error.message : "Failed to save appointment",
+        error instanceof Error ? error.message : t("Failed to save appointment"),
         "error"
       );
     } finally {
@@ -358,8 +373,8 @@ export function AppointmentsSupabase() {
       <ToastContainer toasts={toasts} onRemove={removeToast} />
 
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Appointments</h1>
-        <p className="text-muted-foreground mt-1">Manage bookings and schedules</p>
+        <h1 className="text-3xl font-bold text-foreground">{t("Appointments")}</h1>
+        <p className="text-muted-foreground mt-1">{t("Manage bookings and schedules")}</p>
       </div>
 
       {/* Stats Cards */}
@@ -368,7 +383,7 @@ export function AppointmentsSupabase() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Total</p>
+                <p className="text-sm text-muted-foreground">{t("Total")}</p>
                 <p className="text-2xl font-bold">{stats.total}</p>
               </div>
               <CalendarIcon className="w-8 h-8 text-primary opacity-20" />
@@ -379,7 +394,7 @@ export function AppointmentsSupabase() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Pending</p>
+                <p className="text-sm text-muted-foreground">{t("Pending")}</p>
                 <p className="text-2xl font-bold">{stats.pending}</p>
               </div>
               <div className="w-8 h-8 rounded-full bg-yellow-500/20" />
@@ -390,7 +405,7 @@ export function AppointmentsSupabase() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Confirmed</p>
+                <p className="text-sm text-muted-foreground">{t("Confirmed")}</p>
                 <p className="text-2xl font-bold">{stats.confirmed}</p>
               </div>
               <div className="w-8 h-8 rounded-full bg-blue-500/20" />
@@ -401,7 +416,7 @@ export function AppointmentsSupabase() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Completed</p>
+                <p className="text-sm text-muted-foreground">{t("Completed")}</p>
                 <p className="text-2xl font-bold">{stats.completed}</p>
               </div>
               <div className="w-8 h-8 rounded-full bg-green-500/20" />
@@ -413,11 +428,11 @@ export function AppointmentsSupabase() {
       <DataTable
         data={populatedAppointments}
         columns={columns}
-        searchPlaceholder="Search appointments..."
+        searchPlaceholder={t("Search appointments...")}
         actions={
           <Button onClick={openAddModal}>
             <Plus className="w-4 h-4 mr-2" />
-            New Appointment
+            {t("New Appointment")}
           </Button>
         }
       />
@@ -425,8 +440,8 @@ export function AppointmentsSupabase() {
       <Modal
         isOpen={isModalOpen}
         onClose={() => !submitting && setIsModalOpen(false)}
-        title="Schedule New Appointment"
-        description="Book an appointment for a client"
+        title={t("Schedule New Appointment")}
+        description={t("Book an appointment for a client")}
         size="lg"
         footer={
           <>
@@ -435,16 +450,16 @@ export function AppointmentsSupabase() {
               onClick={() => setIsModalOpen(false)}
               disabled={submitting}
             >
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button onClick={handleSubmit} disabled={submitting}>
               {submitting ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Creating...
+                  {t("Creating...")}
                 </>
               ) : (
-                "Create Appointment"
+                t("Create Appointment")
               )}
             </Button>
           </>
@@ -453,7 +468,7 @@ export function AppointmentsSupabase() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="client">Client *</Label>
+              <Label htmlFor="client">{t("Client *")}</Label>
               <Select
                 value={formData.clientId || ""}
                 onValueChange={(value) =>
@@ -462,7 +477,7 @@ export function AppointmentsSupabase() {
                 disabled={submitting}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select client" />
+                  <SelectValue placeholder={t("Select client")} />
                 </SelectTrigger>
                 <SelectContent>
                   {clients.map((client) => (
@@ -474,7 +489,7 @@ export function AppointmentsSupabase() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="service">Service *</Label>
+              <Label htmlFor="service">{t("Service *")}</Label>
               <Select
                 value={formData.serviceId || ""}
                 onValueChange={(value) => {
@@ -490,7 +505,7 @@ export function AppointmentsSupabase() {
                 disabled={submitting}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select service" />
+                  <SelectValue placeholder={t("Select service")} />
                 </SelectTrigger>
                 <SelectContent>
                   {services.map((service) => (
@@ -504,7 +519,7 @@ export function AppointmentsSupabase() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="employee">Staff Member *</Label>
+            <Label htmlFor="employee">{t("Staff Member *")}</Label>
             <Select
               value={formData.employeeId || ""}
               onValueChange={(value) =>
@@ -516,20 +531,20 @@ export function AppointmentsSupabase() {
                 <SelectValue
                   placeholder={
                     formData.serviceId
-                      ? "Select staff"
-                      : "Select a service first"
+                      ? t("Select staff")
+                      : t("Select a service first")
                   }
                 />
               </SelectTrigger>
               <SelectContent>
                 {availableEmployees.length === 0 ? (
                   <div className="p-2 text-sm text-muted-foreground">
-                    No staff available for this service
+                    {t("No staff available for this service")}
                   </div>
                 ) : (
                   availableEmployees.map((employee) => (
                     <SelectItem key={employee.id} value={employee.id!}>
-                      {employee.name} - {employee.role}
+                      {employee.name} - {t(roleLabel[employee.role] || employee.role)}
                     </SelectItem>
                   ))
                 )}
@@ -539,7 +554,7 @@ export function AppointmentsSupabase() {
 
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="date">Date *</Label>
+              <Label htmlFor="date">{t("Date *")}</Label>
               <Input
                 id="date"
                 type="date"
@@ -556,7 +571,7 @@ export function AppointmentsSupabase() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="time">Time *</Label>
+              <Label htmlFor="time">{t("Time *")}</Label>
               <Input
                 id="time"
                 type="time"
@@ -567,7 +582,7 @@ export function AppointmentsSupabase() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="duration">Duration (min)</Label>
+              <Label htmlFor="duration">{t("Duration (min)")}</Label>
               <Input
                 id="duration"
                 type="number"
@@ -584,7 +599,7 @@ export function AppointmentsSupabase() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="price">Price ($)</Label>
+            <Label htmlFor="price">{t("Price ($)")}</Label>
             <Input
               id="price"
               type="number"
@@ -598,12 +613,12 @@ export function AppointmentsSupabase() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="notes">Notes (Optional)</Label>
+            <Label htmlFor="notes">{t("Notes (Optional)")}</Label>
             <Input
               id="notes"
               value={formData.notes || ""}
               onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-              placeholder="Any special requests or notes"
+              placeholder={t("Any special requests or notes")}
               disabled={submitting}
             />
           </div>
@@ -613,8 +628,8 @@ export function AppointmentsSupabase() {
       <Modal
         isOpen={Boolean(deleteTarget)}
         onClose={() => !deleting && setDeleteTarget(null)}
-        title="Delete appointment"
-        description="This removes the appointment permanently from your calendar."
+        title={t("Delete appointment")}
+        description={t("This removes the appointment permanently from your calendar.")}
         footer={
           <>
             <Button
@@ -622,7 +637,7 @@ export function AppointmentsSupabase() {
               onClick={() => setDeleteTarget(null)}
               disabled={deleting}
             >
-              Keep
+              {t("Keep")}
             </Button>
             <Button
               variant="destructive"
@@ -632,10 +647,10 @@ export function AppointmentsSupabase() {
               {deleting ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Deleting...
+                  {t("Deleting...")}
                 </>
               ) : (
-                "Delete"
+                t("Delete")
               )}
             </Button>
           </>
@@ -645,15 +660,14 @@ export function AppointmentsSupabase() {
           <AlertTriangle className="w-5 h-5 text-destructive mt-0.5 shrink-0" />
           <div className="space-y-1 text-sm">
             <p className="font-medium">
-              {deleteTarget?.clientName || "This appointment"} —{" "}
+              {deleteTarget?.clientName || t("This appointment")} —{" "}
               {deleteTarget?.date
                 ? new Date(deleteTarget.date).toLocaleDateString()
                 : ""}{" "}
               {deleteTarget?.time}
             </p>
             <p className="text-muted-foreground">
-              Completed, cancelled and old appointments can be deleted the same way.
-              This cannot be undone.
+              {t("Completed, cancelled and old appointments can be deleted the same way. This cannot be undone.")}
             </p>
           </div>
         </div>

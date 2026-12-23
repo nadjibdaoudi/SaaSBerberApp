@@ -43,6 +43,7 @@ import {
   type OnboardingStep,
 } from "../../services/supabase/onboarding.service";
 import { clearShopDraft, getShopDraft } from "../../lib/onboardingDraft";
+import { useI18n } from "../../i18n";
 
 interface ShopSetupProps {
   onCompleted?: () => void;
@@ -125,6 +126,7 @@ function digits(value: string): string {
 }
 
 export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProps) {
+  const { t } = useI18n();
   const { profile, updateProfile } = useProfile();
   const { shop, createShop, updateShop, fetchShop, saving: shopSaving } = useShopContext();
 
@@ -262,19 +264,19 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
     setNotice(null);
 
     if (businessName.trim().length < 2) {
-      setError("Shop name is required.");
+      setError(t("Shop name is required."));
       return;
     }
     if (ownerName.trim().length < 2) {
-      setError("Your name is required.");
+      setError(t("Your name is required."));
       return;
     }
     if (digits(phone).length < 6) {
-      setError("Enter a valid phone number.");
+      setError(t("Enter a valid phone number."));
       return;
     }
     if (city.trim().length < 2) {
-      setError("City is required.");
+      setError(t("City is required."));
       return;
     }
 
@@ -310,10 +312,10 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
       await onboardingService.markStep("business", "completed");
       clearShopDraft();
       await refresh();
-      setNotice("Business details saved.");
+      setNotice(t("Business details saved."));
       setStepIndex(1);
     } catch (err: any) {
-      setError(err?.message || "Could not save your business details.");
+      setError(err?.message || t("Could not save your business details."));
     } finally {
       setSaving(false);
     }
@@ -326,7 +328,11 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
     for (const day of WEEK_DAYS) {
       const value = hours[day.key];
       if (value && !value.closed && value.open >= value.close) {
-        setError(`Closing time must be after opening time on ${day.label}.`);
+        setError(
+          t("Closing time must be after opening time on {day}.", {
+            day: t(day.label),
+          })
+        );
         return;
       }
     }
@@ -340,10 +346,10 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
       });
       await onboardingService.markStep("hours", "completed");
       await refresh();
-      setNotice("Opening hours saved.");
+      setNotice(t("Opening hours saved."));
       setStepIndex(2);
     } catch (err: any) {
-      setError(err?.message || "Could not save your opening hours.");
+      setError(err?.message || t("Could not save your opening hours."));
     } finally {
       setSaving(false);
     }
@@ -358,7 +364,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
       await refresh();
       setStepIndex((current) => Math.min(current + 1, STEPS.length - 1));
     } catch (err: any) {
-      setError(err?.message || "Could not save your setup progress.");
+      setError(err?.message || t("Could not save your setup progress."));
     } finally {
       setSaving(false);
     }
@@ -375,11 +381,11 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
     }
     for (const row of valid) {
       if (Number(row.price) < 0 || Number.isNaN(Number(row.price))) {
-        setError("Service prices must be zero or greater.");
+        setError(t("Service prices must be zero or greater."));
         return;
       }
       if (!Number.isFinite(Number(row.duration)) || Number(row.duration) <= 0) {
-        setError("Service duration must be greater than zero.");
+        setError(t("Service duration must be greater than zero."));
         return;
       }
     }
@@ -402,10 +408,10 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
       }
       await onboardingService.markStep("services", "completed");
       await refresh();
-      setNotice("Services saved.");
+      setNotice(t("Services saved."));
       setStepIndex(3);
     } catch (err: any) {
-      setError(err?.message || "Could not save your services. The saved rows will not be duplicated on retry.");
+      setError(err?.message || t("Could not save your services. The saved rows will not be duplicated on retry."));
     } finally {
       setSaving(false);
     }
@@ -445,10 +451,10 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
       }
       await onboardingService.markStep("team", "completed");
       await refresh();
-      setNotice("Team saved.");
+      setNotice(t("Team saved."));
       setStepIndex(4);
     } catch (err: any) {
-      setError(err?.message || "Could not save your team. The saved rows will not be duplicated on retry.");
+      setError(err?.message || t("Could not save your team. The saved rows will not be duplicated on retry."));
     } finally {
       setSaving(false);
     }
@@ -464,7 +470,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
       return;
     }
     if (!/^https?:\/\//i.test(value)) {
-      setError("Logo URL must start with http:// or https://");
+      setError(t("Logo URL must start with http:// or https://"));
       return;
     }
 
@@ -473,10 +479,10 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
       await updateShop({ logo_url: value });
       await onboardingService.markStep("logo", "completed");
       await refresh();
-      setNotice("Logo saved.");
+      setNotice(t("Logo saved."));
       setStepIndex(5);
     } catch (err: any) {
-      setError(err?.message || "Could not save your logo.");
+      setError(err?.message || t("Could not save your logo."));
     } finally {
       setSaving(false);
     }
@@ -491,7 +497,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
       await refresh();
       onCompleted?.();
     } catch (err: any) {
-      setError(err?.message || "Could not finish the setup.");
+      setError(err?.message || t("Could not finish the setup."));
     } finally {
       setSaving(false);
     }
@@ -533,7 +539,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
               >
                 {done ? <Check className="h-3.5 w-3.5" /> : index + 1}
               </span>
-              <span className="truncate">{item.short}</span>
+              <span className="truncate">{t(item.short)}</span>
             </button>
           );
         })}
@@ -552,7 +558,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="setup-shop-name" className="text-xs font-semibold text-emerald-100">
-            Shop name <span className="text-red-400">*</span>
+            {t("Shop name")} <span className="text-red-400">*</span>
           </Label>
           <div className="relative">
             <Store className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400/60" />
@@ -560,7 +566,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
               id="setup-shop-name"
               value={businessName}
               onChange={(event) => setBusinessName(event.target.value)}
-              placeholder="e.g. Royal Fade Studio"
+              placeholder={t("e.g. Royal Fade Studio")}
               className="rounded-xl border-emerald-500/25 bg-slate-800/70 pl-9 text-white placeholder:text-slate-500 focus:border-emerald-400"
               required
             />
@@ -569,7 +575,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
 
         <div className="space-y-1.5">
           <Label htmlFor="setup-owner-name" className="text-xs font-semibold text-emerald-100">
-            Owner name <span className="text-red-400">*</span>
+            {t("Owner name")} <span className="text-red-400">*</span>
           </Label>
           <div className="relative">
             <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400/60" />
@@ -577,7 +583,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
               id="setup-owner-name"
               value={ownerName}
               onChange={(event) => setOwnerName(event.target.value)}
-              placeholder="e.g. Karim Benali"
+              placeholder={t("e.g. Karim Benali")}
               className="rounded-xl border-emerald-500/25 bg-slate-800/70 pl-9 text-white placeholder:text-slate-500 focus:border-emerald-400"
               required
             />
@@ -586,7 +592,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
 
         <div className="space-y-1.5">
           <Label htmlFor="setup-phone" className="text-xs font-semibold text-emerald-100">
-            Phone <span className="text-red-400">*</span>
+            {t("Phone")} <span className="text-red-400">*</span>
           </Label>
           <div className="relative">
             <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400/60" />
@@ -604,7 +610,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
 
         <div className="space-y-1.5">
           <Label htmlFor="setup-city" className="text-xs font-semibold text-emerald-100">
-            City <span className="text-red-400">*</span>
+            {t("City")} <span className="text-red-400">*</span>
           </Label>
           <div className="relative">
             <Building2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400/60" />
@@ -612,7 +618,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
               id="setup-city"
               value={city}
               onChange={(event) => setCity(event.target.value)}
-              placeholder="e.g. Algiers"
+              placeholder={t("e.g. Algiers")}
               className="rounded-xl border-emerald-500/25 bg-slate-800/70 pl-9 text-white placeholder:text-slate-500 focus:border-emerald-400"
               required
             />
@@ -621,7 +627,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
 
         <div className="space-y-1.5">
           <Label htmlFor="setup-address" className="text-xs font-semibold text-emerald-100">
-            Address <span className="text-[10px] font-normal text-emerald-200/50">Optional</span>
+            {t("Address")} <span className="text-[10px] font-normal text-emerald-200/50">{t("Optional")}</span>
           </Label>
           <div className="relative">
             <MapPin className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400/60" />
@@ -629,7 +635,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
               id="setup-address"
               value={address}
               onChange={(event) => setAddress(event.target.value)}
-              placeholder="e.g. 12 Boulevard Didouche Mourad"
+              placeholder={t("e.g. 12 Boulevard Didouche Mourad")}
               className="rounded-xl border-emerald-500/25 bg-slate-800/70 pl-9 text-white placeholder:text-slate-500 focus:border-emerald-400"
             />
           </div>
@@ -637,7 +643,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
 
         <div className="space-y-1.5">
           <Label htmlFor="setup-currency" className="text-xs font-semibold text-emerald-100">
-            Currency
+            {t("Currency")}
           </Label>
           <div className="relative">
             <Wallet className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400/60" />
@@ -660,7 +666,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between">
         {onCancel && shop ? (
           <Button type="button" variant="ghost" onClick={onCancel} className="text-emerald-200/70 hover:bg-emerald-500/10 hover:text-white">
-            Save & exit
+            {t("Save & exit")}
           </Button>
         ) : (
           <span />
@@ -670,7 +676,13 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
           disabled={busy}
           className="h-11 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 font-semibold text-white shadow-lg shadow-emerald-600/20 hover:from-emerald-500 hover:to-teal-500"
         >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : shop ? "Save & continue" : "Create shop & continue"}
+          {busy ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : shop ? (
+            t("Save & continue")
+          ) : (
+            t("Create shop & continue")
+          )}
           {!busy && <ArrowRight className="ml-2 h-4 w-4" />}
         </Button>
       </div>
@@ -684,7 +696,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
           const value = hours[day.key] || { open: "09:00", close: "19:00", closed: false };
           return (
             <div key={day.key} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-700/70 bg-slate-800/40 px-3 py-2">
-              <span className="w-20 text-xs font-semibold text-emerald-100">{day.label}</span>
+              <span className="w-20 text-xs font-semibold text-emerald-100">{t(day.label)}</span>
               <Input
                 type="time"
                 value={value.open}
@@ -697,7 +709,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
                 }
                 className="h-9 w-28 rounded-lg border-emerald-500/25 bg-slate-900/70 text-white disabled:opacity-40"
               />
-              <span className="text-xs text-emerald-200/50">to</span>
+              <span className="text-xs text-emerald-200/50">{t("to")}</span>
               <Input
                 type="time"
                 value={value.close}
@@ -722,7 +734,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
                   }
                   className="h-4 w-4 accent-emerald-500"
                 />
-                Closed
+                {t("Closed")}
               </label>
             </div>
           );
@@ -732,7 +744,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="setup-slot" className="text-xs font-semibold text-emerald-100">
-            Booking spacing (minutes)
+            {t("Booking spacing (minutes)")}
           </Label>
           <div className="relative">
             <Timer className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400/60" />
@@ -749,7 +761,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="setup-tax" className="text-xs font-semibold text-emerald-100">
-            VAT rate (%)
+            {t("VAT rate (%)")}
           </Label>
           <div className="relative">
             <Percent className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400/60" />
@@ -769,7 +781,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
 
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between">
         <Button type="button" variant="ghost" onClick={() => skipStep("hours")} disabled={busy} className="text-emerald-200/70 hover:bg-emerald-500/10 hover:text-white">
-          Skip for now
+          {t("Skip for now")}
         </Button>
         <Button
           type="button"
@@ -777,7 +789,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
           disabled={busy}
           className="h-11 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 font-semibold text-white shadow-lg shadow-emerald-600/20 hover:from-emerald-500 hover:to-teal-500"
         >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save & continue"}
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : t("Save & continue")}
           {!busy && <ArrowRight className="ml-2 h-4 w-4" />}
         </Button>
       </div>
@@ -795,14 +807,14 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
             className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-200 transition-colors hover:bg-emerald-500/20"
           >
             <Plus className="mr-1 inline h-3 w-3" />
-            {preset.name} · {preset.duration} min
+            {t(preset.name)} · {preset.duration} {t("min")}
           </button>
         ))}
       </div>
 
       {services.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-700 bg-slate-800/30 px-4 py-8 text-center text-sm text-emerald-200/60">
-          Add the services you offer, or skip this step and add them later.
+          {t("Add the services you offer, or skip this step and add them later.")}
         </div>
       ) : (
         <div className="space-y-2">
@@ -813,7 +825,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
                 onChange={(event) =>
                   setServices((current) => current.map((item) => (item.key === row.key ? { ...item, name: event.target.value } : item)))
                 }
-                placeholder="Service name"
+                placeholder={t("Service name")}
                 className="h-9 rounded-lg border-emerald-500/25 bg-slate-900/70 text-white"
               />
               <Input
@@ -823,7 +835,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
                 onChange={(event) =>
                   setServices((current) => current.map((item) => (item.key === row.key ? { ...item, price: event.target.value } : item)))
                 }
-                placeholder={`Price (${currency})`}
+                placeholder={t("Price ({currency})", { currency })}
                 className="h-9 rounded-lg border-emerald-500/25 bg-slate-900/70 text-white"
               />
               <Input
@@ -833,7 +845,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
                 onChange={(event) =>
                   setServices((current) => current.map((item) => (item.key === row.key ? { ...item, duration: event.target.value } : item)))
                 }
-                placeholder="Minutes"
+                placeholder={t("Minutes")}
                 className="h-9 rounded-lg border-emerald-500/25 bg-slate-900/70 text-white"
               />
               <Button
@@ -857,12 +869,12 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
         className="border-emerald-500/30 bg-transparent text-emerald-200 hover:bg-emerald-500/10 hover:text-white"
       >
         <Plus className="mr-2 h-4 w-4" />
-        Add a custom service
+        {t("Add a custom service")}
       </Button>
 
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between">
         <Button type="button" variant="ghost" onClick={() => skipStep("services")} disabled={busy} className="text-emerald-200/70 hover:bg-emerald-500/10 hover:text-white">
-          Skip for now
+          {t("Skip for now")}
         </Button>
         <Button
           type="button"
@@ -870,7 +882,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
           disabled={busy}
           className="h-11 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 font-semibold text-white shadow-lg shadow-emerald-600/20 hover:from-emerald-500 hover:to-teal-500"
         >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save & continue"}
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : t("Save & continue")}
           {!busy && <ArrowRight className="ml-2 h-4 w-4" />}
         </Button>
       </div>
@@ -881,7 +893,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
     <div className="space-y-4">
       {staff.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-700 bg-slate-800/30 px-4 py-8 text-center text-sm text-emerald-200/60">
-          Add the barbers or staff who work with you, or skip this step and add them later.
+          {t("Add the barbers or staff who work with you, or skip this step and add them later.")}
         </div>
       ) : (
         <div className="space-y-2">
@@ -892,7 +904,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
                 onChange={(event) =>
                   setStaff((current) => current.map((item) => (item.key === row.key ? { ...item, name: event.target.value } : item)))
                 }
-                placeholder="Name"
+                placeholder={t("Name")}
                 className="h-9 rounded-lg border-emerald-500/25 bg-slate-900/70 text-white"
               />
               <Input
@@ -900,7 +912,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
                 onChange={(event) =>
                   setStaff((current) => current.map((item) => (item.key === row.key ? { ...item, phone: event.target.value } : item)))
                 }
-                placeholder="Phone (optional)"
+                placeholder={t("Phone (optional)")}
                 className="h-9 rounded-lg border-emerald-500/25 bg-slate-900/70 text-white"
               />
               <select
@@ -914,9 +926,9 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
                 }
                 className="h-9 rounded-lg border border-emerald-500/25 bg-slate-900/70 px-2 text-sm text-white focus:border-emerald-400 focus:outline-none"
               >
-                <option value="stylist" className="bg-slate-900 text-white">Barber / stylist</option>
-                <option value="manager" className="bg-slate-900 text-white">Manager</option>
-                <option value="receptionist" className="bg-slate-900 text-white">Receptionist</option>
+                <option value="stylist" className="bg-slate-900 text-white">{t("Barber / stylist")}</option>
+                <option value="manager" className="bg-slate-900 text-white">{t("Manager")}</option>
+                <option value="receptionist" className="bg-slate-900 text-white">{t("Receptionist")}</option>
               </select>
               <Button
                 type="button"
@@ -939,12 +951,12 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
         className="border-emerald-500/30 bg-transparent text-emerald-200 hover:bg-emerald-500/10 hover:text-white"
       >
         <Plus className="mr-2 h-4 w-4" />
-        Add a team member
+        {t("Add a team member")}
       </Button>
 
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between">
         <Button type="button" variant="ghost" onClick={() => skipStep("team")} disabled={busy} className="text-emerald-200/70 hover:bg-emerald-500/10 hover:text-white">
-          Skip for now
+          {t("Skip for now")}
         </Button>
         <Button
           type="button"
@@ -952,7 +964,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
           disabled={busy}
           className="h-11 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 font-semibold text-white shadow-lg shadow-emerald-600/20 hover:from-emerald-500 hover:to-teal-500"
         >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save & continue"}
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : t("Save & continue")}
           {!busy && <ArrowRight className="ml-2 h-4 w-4" />}
         </Button>
       </div>
@@ -964,13 +976,13 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
       <div className="flex items-start gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-200/70">
         <ImageIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-400" />
         <p>
-          Logo uploads are not enabled yet. Paste a public image URL, or skip this step and add a logo later from Settings.
+          {t("Logo uploads are not enabled yet. Paste a public image URL, or skip this step and add a logo later from Settings.")}
         </p>
       </div>
 
       <div className="space-y-1.5">
         <Label htmlFor="setup-logo" className="text-xs font-semibold text-emerald-100">
-          Logo URL <span className="text-[10px] font-normal text-emerald-200/50">Optional</span>
+          {t("Logo URL")} <span className="text-[10px] font-normal text-emerald-200/50">{t("Optional")}</span>
         </Label>
         <Input
           id="setup-logo"
@@ -983,13 +995,13 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
 
       {logoUrl.trim() && /^https?:\/\//i.test(logoUrl.trim()) ? (
         <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-2xl border border-emerald-500/20 bg-slate-800/60">
-          <img src={logoUrl.trim()} alt="Shop logo preview" className="h-full w-full object-cover" />
+          <img src={logoUrl.trim()} alt={t("Shop logo preview")} className="h-full w-full object-cover" />
         </div>
       ) : null}
 
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between">
         <Button type="button" variant="ghost" onClick={() => skipStep("logo")} disabled={busy} className="text-emerald-200/70 hover:bg-emerald-500/10 hover:text-white">
-          Skip for now
+          {t("Skip for now")}
         </Button>
         <Button
           type="button"
@@ -997,7 +1009,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
           disabled={busy}
           className="h-11 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 font-semibold text-white shadow-lg shadow-emerald-600/20 hover:from-emerald-500 hover:to-teal-500"
         >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save & continue"}
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : t("Save & continue")}
           {!busy && <ArrowRight className="ml-2 h-4 w-4" />}
         </Button>
       </div>
@@ -1013,10 +1025,12 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
           </div>
           <div>
             <p className="text-sm font-semibold text-white">
-              {shop?.name || businessName || "Your shop"} is ready
+              {t("{shop} is ready", {
+                shop: shop?.name || businessName || t("Your shop"),
+              })}
             </p>
             <p className="text-xs text-emerald-200/60">
-              You can change any of these details later from Settings.
+              {t("You can change any of these details later from Settings.")}
             </p>
           </div>
         </div>
@@ -1024,27 +1038,27 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div className="rounded-xl border border-slate-700/70 bg-slate-800/40 p-3">
-          <p className="text-[11px] uppercase tracking-wide text-emerald-200/50">Owner</p>
+          <p className="text-[11px] uppercase tracking-wide text-emerald-200/50">{t("Owner")}</p>
           <p className="mt-1 text-sm font-medium text-white">{ownerName || profile?.full_name || "—"}</p>
         </div>
         <div className="rounded-xl border border-slate-700/70 bg-slate-800/40 p-3">
-          <p className="text-[11px] uppercase tracking-wide text-emerald-200/50">Contact</p>
+          <p className="text-[11px] uppercase tracking-wide text-emerald-200/50">{t("Contact")}</p>
           <p className="mt-1 text-sm font-medium text-white">{phone || "—"} · {city || "—"}</p>
         </div>
         <div className="rounded-xl border border-slate-700/70 bg-slate-800/40 p-3">
-          <p className="text-[11px] uppercase tracking-wide text-emerald-200/50">Services</p>
-          <p className="mt-1 text-sm font-medium text-white">{servicesCount} saved</p>
+          <p className="text-[11px] uppercase tracking-wide text-emerald-200/50">{t("Services")}</p>
+          <p className="mt-1 text-sm font-medium text-white">{t("{count} saved", { count: servicesCount })}</p>
         </div>
         <div className="rounded-xl border border-slate-700/70 bg-slate-800/40 p-3">
-          <p className="text-[11px] uppercase tracking-wide text-emerald-200/50">Team</p>
-          <p className="mt-1 text-sm font-medium text-white">{employeesCount} saved</p>
+          <p className="text-[11px] uppercase tracking-wide text-emerald-200/50">{t("Team")}</p>
+          <p className="mt-1 text-sm font-medium text-white">{t("{count} saved", { count: employeesCount })}</p>
         </div>
       </div>
 
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between">
         {onCancel ? (
           <Button type="button" variant="ghost" onClick={onCancel} className="text-emerald-200/70 hover:bg-emerald-500/10 hover:text-white">
-            Back to dashboard
+            {t("Back to dashboard")}
           </Button>
         ) : (
           <span />
@@ -1055,7 +1069,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
           disabled={busy}
           className="h-11 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 font-semibold text-white shadow-lg shadow-emerald-600/20 hover:from-emerald-500 hover:to-teal-500"
         >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Finish setup & open dashboard"}
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : t("Finish setup & open dashboard")}
           {!busy && <ArrowRight className="ml-2 h-4 w-4" />}
         </Button>
       </div>
@@ -1093,20 +1107,29 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
           <div>
             <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium text-emerald-300">
               <ShieldCheck className="h-3.5 w-3.5" />
-              <span>Secure multi-tenant workspace</span>
+              <span>{t("Secure multi-tenant workspace")}</span>
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              {shop ? "Finish setting up your shop" : "Create your shop"}
+              {shop ? t("Finish setting up your shop") : t("Create your shop")}
             </h1>
             <p className="mt-1 max-w-xl text-sm text-emerald-200/70">
-              Step {stepIndex + 1} of {STEPS.length} · {step.title}
-              {step.optional ? " (optional)" : ""}
+              {step.optional
+                ? t("Step {current} of {total} · {title} (optional)", {
+                    current: stepIndex + 1,
+                    total: STEPS.length,
+                    title: t(step.title),
+                  })
+                : t("Step {current} of {total} · {title}", {
+                    current: stepIndex + 1,
+                    total: STEPS.length,
+                    title: t(step.title),
+                  })}
             </p>
           </div>
           {shop ? (
             <Badge variant="outline" className="hidden border-emerald-500/30 bg-emerald-500/10 text-emerald-300 sm:inline-flex">
               <CheckCircle2 className="mr-1 h-3 w-3" />
-              {resolvedCount}/5 steps
+              {t("{count}/5 steps", { count: resolvedCount })}
             </Badge>
           ) : null}
         </div>
@@ -1137,26 +1160,26 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
                 {step.id === "team" ? <Users className="h-5 w-5 text-emerald-400" /> : null}
                 {step.id === "logo" ? <ImageIcon className="h-5 w-5 text-emerald-400" /> : null}
                 {step.id === "review" ? <Sparkles className="h-5 w-5 text-emerald-400" /> : null}
-                <CardTitle className="text-base text-white sm:text-lg">{step.title}</CardTitle>
+                <CardTitle className="text-base text-white sm:text-lg">{t(step.title)}</CardTitle>
               </div>
               {step.optional ? (
                 <Badge variant="outline" className="border-slate-600 bg-slate-800/60 text-[10px] text-slate-300">
-                  Optional
+                  {t("Optional")}
                 </Badge>
               ) : null}
             </div>
             <CardDescription className="text-xs text-emerald-200/60">
               {step.id === "business"
-                ? "The name, owner and contact details clients will see."
+                ? t("The name, owner and contact details clients will see.")
                 : step.id === "hours"
-                  ? "These hours drive the public booking slots."
+                  ? t("These hours drive the public booking slots.")
                   : step.id === "services"
-                    ? "Prices and durations are stored in your shop catalog."
+                    ? t("Prices and durations are stored in your shop catalog.")
                     : step.id === "team"
-                      ? "Add the barbers and employees who take appointments."
+                      ? t("Add the barbers and employees who take appointments.")
                       : step.id === "logo"
-                        ? "Give the dashboard and public page a recognizable logo."
-                        : "Review the setup and open your dashboard."}
+                        ? t("Give the dashboard and public page a recognizable logo.")
+                        : t("Review the setup and open your dashboard.")}
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-5">{renderStep()}</CardContent>
@@ -1171,7 +1194,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
               className="text-emerald-200/70 hover:bg-emerald-500/10 hover:text-white"
             >
               <ArrowLeft className="mr-2 h-4 w-4" />
-              Back
+              {t("Back")}
             </Button>
           </div>
         ) : null}

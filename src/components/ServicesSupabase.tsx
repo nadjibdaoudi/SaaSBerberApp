@@ -11,8 +11,10 @@ import { servicesService, Service } from "../services/supabase/services.service"
 import { employeesService, Employee } from "../services/supabase/employees.service";
 import { useToast } from "../hooks/useToast";
 import { ToastContainer } from "./ToastContainer";
+import { useI18n } from "../i18n";
 
 export function ServicesSupabase() {
+  const { t } = useI18n();
   const [services, setServices] = useState<Service[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -58,7 +60,7 @@ export function ServicesSupabase() {
   const columns: Column<Service>[] = [
     {
       key: "name",
-      label: "Service Name",
+      label: t("Service Name"),
       sortable: true,
       render: (service) => (
         <div className="flex items-center gap-2">
@@ -74,13 +76,13 @@ export function ServicesSupabase() {
     },
     {
       key: "category",
-      label: "Category",
+      label: t("Category"),
       sortable: true,
       render: (service) => <Badge variant="outline">{service.category}</Badge>,
     },
     {
       key: "price",
-      label: "Price",
+      label: t("Price"),
       sortable: true,
       render: (service) => (
         <span className="font-medium">${service.price.toFixed(2)}</span>
@@ -88,18 +90,18 @@ export function ServicesSupabase() {
     },
     {
       key: "duration",
-      label: "Duration",
+      label: t("Duration"),
       sortable: true,
       render: (service) => (
         <div className="flex items-center gap-1">
           <Clock className="w-4 h-4 text-muted-foreground" />
-          <span>{service.duration} min</span>
+          <span>{t("{duration} min", { duration: service.duration })}</span>
         </div>
       ),
     },
     {
       key: "employeeIds",
-      label: "Assigned Staff",
+      label: t("Assigned Staff"),
       render: (service) => {
         const assignedEmployees = employees.filter((emp) =>
           service.employeeIds.includes(emp.id || "")
@@ -117,7 +119,7 @@ export function ServicesSupabase() {
               </Badge>
             )}
             {assignedEmployees.length === 0 && (
-              <span className="text-xs text-muted-foreground">No staff assigned</span>
+              <span className="text-xs text-muted-foreground">{t("No staff assigned")}</span>
             )}
           </div>
         );
@@ -125,7 +127,7 @@ export function ServicesSupabase() {
     },
     {
       key: "active",
-      label: "Status",
+      label: t("Status"),
       render: (service) => (
         <Badge
           variant="outline"
@@ -135,13 +137,13 @@ export function ServicesSupabase() {
               : "bg-gray-500/10 text-gray-600 border-gray-500/20"
           }
         >
-          {service.active ? "Active" : "Inactive"}
+          {service.active ? t("Active") : t("Inactive")}
         </Badge>
       ),
     },
     {
       key: "actions",
-      label: "Actions",
+      label: t("Actions"),
       render: (service) => (
         <div className="flex items-center gap-2">
           <Button
@@ -176,14 +178,14 @@ export function ServicesSupabase() {
   };
 
   const handleDelete = async (service: Service) => {
-    if (!confirm(`Are you sure you want to delete "${service.name}"?`)) return;
+    if (!confirm(t('Are you sure you want to delete "{name}"?', { name: service.name }))) return;
 
     try {
       await servicesService.deleteService(service.id!);
-      showToast("Service deleted successfully", "success");
+      showToast(t("Service deleted successfully"), "success");
     } catch (error) {
       console.error("Error deleting service:", error);
-      showToast("Failed to delete service", "error");
+      showToast(t("Failed to delete service"), "error");
     }
   };
 
@@ -194,7 +196,7 @@ export function ServicesSupabase() {
     try {
       if (editingService) {
         await servicesService.updateService(editingService.id!, formData);
-        showToast("Service updated successfully", "success");
+        showToast(t("Service updated successfully"), "success");
       } else {
         await servicesService.addService({
           name: formData.name || "",
@@ -205,14 +207,14 @@ export function ServicesSupabase() {
           employeeIds: formData.employeeIds || [],
           active: formData.active ?? true,
         });
-        showToast("Service created successfully", "success");
+        showToast(t("Service created successfully"), "success");
       }
       setIsModalOpen(false);
       setEditingService(null);
       setFormData({});
     } catch (error) {
       console.error("Error saving service:", error);
-      showToast("Failed to save service", "error");
+      showToast(t("Failed to save service"), "error");
     } finally {
       setSubmitting(false);
     }
@@ -247,20 +249,20 @@ export function ServicesSupabase() {
       <ToastContainer toasts={toasts} onRemove={removeToast} />
 
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Services</h1>
+        <h1 className="text-3xl font-bold text-foreground">{t("Services")}</h1>
         <p className="text-muted-foreground mt-1">
-          Manage your service offerings, pricing, and staff assignments
+          {t("Manage your service offerings, pricing, and staff assignments")}
         </p>
       </div>
 
       <DataTable
         data={services}
         columns={columns}
-        searchPlaceholder="Search services..."
+        searchPlaceholder={t("Search services...")}
         actions={
           <Button onClick={openAddModal}>
             <Plus className="w-4 h-4 mr-2" />
-            Add Service
+            {t("Add Service")}
           </Button>
         }
       />
@@ -268,8 +270,8 @@ export function ServicesSupabase() {
       <Modal
         isOpen={isModalOpen}
         onClose={() => !submitting && setIsModalOpen(false)}
-        title={editingService ? "Edit Service" : "Add New Service"}
-        description="Configure service details and pricing"
+        title={editingService ? t("Edit Service") : t("Add New Service")}
+        description={t("Configure service details and pricing")}
         footer={
           <>
             <Button
@@ -277,18 +279,18 @@ export function ServicesSupabase() {
               onClick={() => setIsModalOpen(false)}
               disabled={submitting}
             >
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button onClick={handleSubmit} disabled={submitting}>
               {submitting ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Saving...
+                  {t("Saving...")}
                 </>
               ) : editingService ? (
-                "Update Service"
+                t("Update Service")
               ) : (
-                "Create Service"
+                t("Create Service")
               )}
             </Button>
           </>
@@ -296,7 +298,7 @@ export function ServicesSupabase() {
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="name">Service Name *</Label>
+            <Label htmlFor="name">{t("Service Name *")}</Label>
             <Input
               id="name"
               value={formData.name || ""}
@@ -307,7 +309,7 @@ export function ServicesSupabase() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="description">Description</Label>
+            <Label htmlFor="description">{t("Description")}</Label>
             <Textarea
               id="description"
               value={formData.description || ""}
@@ -321,7 +323,7 @@ export function ServicesSupabase() {
 
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="price">Price ($) *</Label>
+              <Label htmlFor="price">{t("Price ($) *")}</Label>
               <Input
                 id="price"
                 type="number"
@@ -335,7 +337,7 @@ export function ServicesSupabase() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="duration">Duration (min) *</Label>
+              <Label htmlFor="duration">{t("Duration (min) *")}</Label>
               <Input
                 id="duration"
                 type="number"
@@ -348,7 +350,7 @@ export function ServicesSupabase() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="category">Category *</Label>
+              <Label htmlFor="category">{t("Category *")}</Label>
               <Input
                 id="category"
                 value={formData.category || ""}
@@ -362,11 +364,11 @@ export function ServicesSupabase() {
           </div>
 
           <div className="space-y-2">
-            <Label>Assign Staff</Label>
+            <Label>{t("Assign Staff")}</Label>
             <div className="flex flex-wrap gap-2 p-3 border rounded-lg min-h-[60px]">
               {employees.length === 0 ? (
                 <span className="text-sm text-muted-foreground">
-                  No employees available
+                  {t("No employees available")}
                 </span>
               ) : (
                 employees.map((emp) => (
@@ -399,7 +401,7 @@ export function ServicesSupabase() {
               disabled={submitting}
             />
             <Label htmlFor="active" className="cursor-pointer">
-              Service is active
+              {t("Service is active")}
             </Label>
           </div>
         </form>

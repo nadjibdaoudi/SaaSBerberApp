@@ -13,9 +13,12 @@ import {
 import { useShopContext } from "../../contexts/ShopContext";
 import { useToast } from "../../hooks/useToast";
 import { ToastContainer } from "../../components/ToastContainer";
+import { useI18n } from "../../i18n";
 
-const planLabel = (plan: RequestedPlan) =>
-  plan === "six_months" ? "6-Month Plan" : "Annual Plan";
+const planLabel = (
+  plan: RequestedPlan,
+  t: (key: string, vars?: Record<string, string | number>) => string
+) => (plan === "six_months" ? t("6-Month Plan") : t("Annual Plan"));
 
 const planPrice = (plan: RequestedPlan) => (plan === "six_months" ? "$99" : "$189");
 
@@ -23,6 +26,7 @@ export function Subscription() {
   const { plan, status, start_date, end_date, days_remaining, is_active, is_trial, is_expired, loading } = useSubscription();
   const { shop } = useShopContext();
   const { toasts, showToast, removeToast } = useToast();
+  const { t } = useI18n();
   const [pendingRequest, setPendingRequest] = useState<SubscriptionRequest | null>(null);
   const [requestedPlan, setRequestedPlan] = useState<RequestedPlan | null>(null);
   const [requesting, setRequesting] = useState(false);
@@ -42,13 +46,13 @@ export function Subscription() {
       })
       .catch((error: any) => {
         console.error("Failed to load plan request:", error);
-        if (active) showToast(error.message || "Could not load your plan request", "error");
+        if (active) showToast(error.message || t("Could not load your plan request"), "error");
       });
 
     return () => {
       active = false;
     };
-  }, [shop?.id, showToast]);
+  }, [shop?.id, showToast, t]);
 
   const handleRequestPlan = async () => {
     if (!requestedPlan || requesting) return;
@@ -61,10 +65,10 @@ export function Subscription() {
         setPendingRequest(request);
       }
       setRequestedPlan(null);
-      showToast("Request sent. We will contact you to complete the payment.", "success");
+      showToast(t("Request sent. We will contact you to complete the payment."), "success");
     } catch (error: any) {
       console.error("Failed to request plan:", error);
-      showToast(error.message || "Could not send the plan request", "error");
+      showToast(error.message || t("Could not send the plan request"), "error");
     } finally {
       setRequesting(false);
     }
@@ -77,10 +81,10 @@ export function Subscription() {
       setCancelling(true);
       await subscriptionsService.cancelRequest(pendingRequest.id);
       setPendingRequest(null);
-      showToast("Plan request cancelled", "success");
+      showToast(t("Plan request cancelled"), "success");
     } catch (error: any) {
       console.error("Failed to cancel plan request:", error);
-      showToast(error.message || "Could not cancel the plan request", "error");
+      showToast(error.message || t("Could not cancel the plan request"), "error");
     } finally {
       setCancelling(false);
     }
@@ -144,7 +148,7 @@ export function Subscription() {
   ];
 
   const formatDate = (dateString: string | null) => {
-    if (!dateString) return "N/A";
+    if (!dateString) return t("N/A");
     return new Date(dateString).toLocaleDateString("en-US", {
       year: "numeric",
       month: "short",
@@ -154,30 +158,30 @@ export function Subscription() {
 
   const getStatusBadge = () => {
     if (is_trial && !is_expired) {
-      return <Badge className="bg-blue-500 hover:bg-blue-600">Free Trial Active</Badge>;
+      return <Badge className="bg-blue-500 hover:bg-blue-600">{t("Free Trial Active")}</Badge>;
     }
     if (is_active && !is_expired) {
-      return <Badge className="bg-emerald-500 hover:bg-emerald-600">Active</Badge>;
+      return <Badge className="bg-emerald-500 hover:bg-emerald-600">{t("Active")}</Badge>;
     }
     if (is_expired) {
-      return <Badge variant="destructive">Expired</Badge>;
+      return <Badge variant="destructive">{t("Expired")}</Badge>;
     }
-    return <Badge variant="secondary">Unknown</Badge>;
+    return <Badge variant="secondary">{t("Unknown")}</Badge>;
   };
 
   const getPlanName = () => {
-    if (plan === "trial") return "7-Day Free Trial";
-    if (plan === "six_months") return "6 Months";
-    if (plan === "yearly") return "1 Year";
-    return "None";
+    if (plan === "trial") return t("7-Day Free Trial");
+    if (plan === "six_months") return t("6 Months");
+    if (plan === "yearly") return t("1 Year");
+    return t("None");
   };
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Subscription & Billing</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{t("Subscription & Billing")}</h1>
         <p className="text-muted-foreground mt-1">
-          Manage your plan and billing details for your shop.
+          {t("Manage your plan and billing details for your shop.")}
         </p>
       </div>
 
@@ -199,10 +203,10 @@ export function Subscription() {
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle className="text-xl flex items-center gap-2">
-                    Current Plan: {getPlanName()}
+                    {t("Current Plan: {plan}", { plan: getPlanName() })}
                   </CardTitle>
                   <CardDescription className="mt-1">
-                    Your subscription overview and status.
+                    {t("Your subscription overview and status.")}
                   </CardDescription>
                 </div>
                 <div>{getStatusBadge()}</div>
@@ -211,28 +215,30 @@ export function Subscription() {
             <CardContent className="pt-6">
               <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                 <div className="space-y-1">
-                  <p className="text-sm font-medium text-muted-foreground">Status</p>
-                  <p className="font-semibold capitalize">{status}</p>
+                  <p className="text-sm font-medium text-muted-foreground">{t("Status")}</p>
+                  <p className="font-semibold capitalize">{t(status)}</p>
                 </div>
                 <div className="space-y-1">
-                  <p className="text-sm font-medium text-muted-foreground">Start Date</p>
+                  <p className="text-sm font-medium text-muted-foreground">{t("Start Date")}</p>
                   <p className="font-semibold flex items-center gap-1.5">
                     <CalendarDays className="w-4 h-4 text-muted-foreground" />
                     {formatDate(start_date)}
                   </p>
                 </div>
                 <div className="space-y-1">
-                  <p className="text-sm font-medium text-muted-foreground">End Date</p>
+                  <p className="text-sm font-medium text-muted-foreground">{t("End Date")}</p>
                   <p className="font-semibold flex items-center gap-1.5">
                     <CalendarDays className="w-4 h-4 text-muted-foreground" />
                     {formatDate(end_date)}
                   </p>
                 </div>
                 <div className="space-y-1">
-                  <p className="text-sm font-medium text-muted-foreground">Days Remaining</p>
+                  <p className="text-sm font-medium text-muted-foreground">{t("Days Remaining")}</p>
                   <p className="font-semibold flex items-center gap-1.5">
                     <Clock className="w-4 h-4 text-muted-foreground" />
-                    {days_remaining} {days_remaining === 1 ? 'day' : 'days'}
+                    {days_remaining === 1
+                      ? t("{days} day", { days: days_remaining })
+                      : t("{days} days", { days: days_remaining })}
                   </p>
                 </div>
               </div>
@@ -241,7 +247,7 @@ export function Subscription() {
                 <div className="mt-6 flex items-center gap-3 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400">
                   <AlertCircle className="w-5 h-5 flex-shrink-0" />
                   <div className="text-sm font-medium">
-                    Your subscription has expired. Please upgrade your plan to continue using the platform.
+                    {t("Your subscription has expired. Please upgrade your plan to continue using the platform.")}
                   </div>
                 </div>
               )}
@@ -252,11 +258,13 @@ export function Subscription() {
                     <Clock className="w-5 h-5 flex-shrink-0" />
                     <div className="text-sm">
                       <p className="font-semibold">
-                        {planLabel(pendingRequest.requested_plan)} requested
+                        {t("{plan} requested", { plan: planLabel(pendingRequest.requested_plan, t) })}
                       </p>
                       <p className="text-amber-700/80 dark:text-amber-400/80">
-                        Sent {new Date(pendingRequest.created_at).toLocaleDateString()}. Your
-                        current plan stays in place until the payment is confirmed.
+                        {t(
+                          "Sent {date}. Your current plan stays in place until the payment is confirmed.",
+                          { date: new Date(pendingRequest.created_at).toLocaleDateString() }
+                        )}
                       </p>
                     </div>
                   </div>
@@ -271,7 +279,7 @@ export function Subscription() {
                     ) : (
                       <XCircle className="w-4 h-4 mr-2" />
                     )}
-                    Cancel Request
+                    {t("Cancel Request")}
                   </Button>
                 </div>
               )}
@@ -279,7 +287,7 @@ export function Subscription() {
           </Card>
 
           <div className="mt-8">
-            <h2 className="text-xl font-bold mb-6">Available Plans</h2>
+            <h2 className="text-xl font-bold mb-6">{t("Available Plans")}</h2>
             <div className="grid md:grid-cols-3 gap-6">
               {availablePlans.map((availablePlan, index) => {
                 const Icon = availablePlan.icon;
@@ -298,7 +306,7 @@ export function Subscription() {
                       <div className="absolute top-0 right-0 left-0">
                         <div className="bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-[10px] font-bold py-1 px-4 text-center tracking-wider">
                           <Star className="w-3 h-3 inline mr-1 fill-current" />
-                          MOST POPULAR
+                          {t("MOST POPULAR")}
                         </div>
                       </div>
                     )}
@@ -312,15 +320,15 @@ export function Subscription() {
                           }`}
                         />
                       </div>
-                      <h3 className="text-xl font-bold mb-1">{availablePlan.name}</h3>
-                      <p className="text-muted-foreground text-sm mb-4">{availablePlan.description}</p>
+                      <h3 className="text-xl font-bold mb-1">{t(availablePlan.name)}</h3>
+                      <p className="text-muted-foreground text-sm mb-4">{t(availablePlan.description)}</p>
                       <div className="mb-6">
                         <div className="flex items-baseline gap-1">
                           <span className="text-4xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
                             ${availablePlan.price}
                           </span>
                           <span className="text-muted-foreground text-sm">
-                            {availablePlan.period}
+                            {t(availablePlan.period)}
                           </span>
                         </div>
                       </div>
@@ -346,12 +354,12 @@ export function Subscription() {
                         }}
                       >
                         {isCurrent
-                          ? "Current Plan"
+                          ? t("Current Plan")
                           : availablePlan.price === "0"
-                            ? "Trial Unavailable"
+                            ? t("Trial Unavailable")
                             : pendingRequest
-                              ? "Request Pending"
-                              : availablePlan.cta}
+                              ? t("Request Pending")
+                              : t(availablePlan.cta)}
                       </Button>
                     </CardHeader>
                     <CardContent className="space-y-3">
@@ -366,7 +374,7 @@ export function Subscription() {
                           >
                             <Check className="w-3.5 h-3.5" />
                           </div>
-                          <span className="text-sm text-foreground/80">{feature}</span>
+                          <span className="text-sm text-foreground/80">{t(feature)}</span>
                         </div>
                       ))}
                     </CardContent>
@@ -383,8 +391,8 @@ export function Subscription() {
         onClose={() => {
           if (!requesting) setRequestedPlan(null);
         }}
-        title="Request a plan"
-        description="Payment is arranged with our team before the plan is activated."
+        title={t("Request a plan")}
+        description={t("Payment is arranged with our team before the plan is activated.")}
         footer={
           <>
             <Button
@@ -392,7 +400,7 @@ export function Subscription() {
               onClick={() => setRequestedPlan(null)}
               disabled={requesting}
             >
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button onClick={() => void handleRequestPlan()} disabled={requesting}>
               {requesting ? (
@@ -400,7 +408,7 @@ export function Subscription() {
               ) : (
                 <Send className="w-4 h-4 mr-2" />
               )}
-              Send Request
+              {t("Send Request")}
             </Button>
           </>
         }
@@ -409,22 +417,22 @@ export function Subscription() {
           <div className="space-y-4">
             <div className="rounded-xl border p-4">
               <div className="flex items-center justify-between">
-                <span className="font-semibold">{planLabel(requestedPlan)}</span>
+                <span className="font-semibold">{planLabel(requestedPlan, t)}</span>
                 <span className="font-bold">{planPrice(requestedPlan)}</span>
               </div>
               <p className="text-sm text-muted-foreground mt-1">
                 {requestedPlan === "six_months"
-                  ? "6 months of access, starting after payment."
-                  : "12 months of access, starting after payment."}
+                  ? t("6 months of access, starting after payment.")
+                  : t("12 months of access, starting after payment.")}
               </p>
             </div>
             <ol className="list-decimal list-inside space-y-2 text-sm text-muted-foreground">
-              <li>Send the request from here.</li>
-              <li>We contact you to arrange the payment.</li>
-              <li>The plan starts as soon as the payment is confirmed.</li>
+              <li>{t("Send the request from here.")}</li>
+              <li>{t("We contact you to arrange the payment.")}</li>
+              <li>{t("The plan starts as soon as the payment is confirmed.")}</li>
             </ol>
             <p className="text-xs text-muted-foreground">
-              Your current plan is not changed by sending a request.
+              {t("Your current plan is not changed by sending a request.")}
             </p>
           </div>
         )}

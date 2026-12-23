@@ -29,6 +29,7 @@ import { servicesService, type Service } from "../../services/supabase/services.
 import { productsService, type Product } from "../../services/supabase/products.service";
 import { clientsService, type Client } from "../../services/supabase/clients.service";
 import { useShopContext } from "../../contexts/ShopContext";
+import { useI18n } from "../../i18n";
 
 type RangeKey = "last-7-days" | "last-30-days" | "last-90-days" | "this-year" | "last-year";
 type ReportType = "sales" | "services" | "employees" | "clients";
@@ -145,6 +146,7 @@ function buildTrend(sales: Sale[], range: RangeKey, from: Date, to: Date) {
 
 export function Reports() {
   const { shop } = useShopContext();
+  const { t } = useI18n();
   const [dateRange, setDateRange] = useState<RangeKey>("last-30-days");
   const [reportType, setReportType] = useState<ReportType>("sales");
   const [sales, setSales] = useState<Sale[]>([]);
@@ -248,7 +250,7 @@ export function Reports() {
         }
         const id = appointment.serviceId || "unknown";
         const entry = byService.get(id) || {
-          service: serviceById.get(appointment.serviceId)?.name || "Unknown Service",
+          service: serviceById.get(appointment.serviceId)?.name || t("Unknown Service"),
           bookings: 0,
           revenue: 0,
         };
@@ -261,7 +263,7 @@ export function Reports() {
     return Array.from(byService.values())
       .sort((a, b) => b.revenue - a.revenue)
       .slice(0, 6);
-  }, [appointments, dateRange, sales, services]);
+  }, [appointments, dateRange, sales, services, t]);
 
   const employeePerformance = useMemo(() => {
     const { from, to } = getRange(dateRange);
@@ -282,7 +284,7 @@ export function Reports() {
       const employee = employees.find((item) => item.id === appointment.employeeId);
       const id = appointment.employeeId || "unassigned";
       const entry = byEmployee.get(id) || {
-        name: employee?.name || "Unassigned",
+        name: employee?.name || t("Unassigned"),
         appointments: 0,
         revenue: 0,
         rating: employee?.rating || 0,
@@ -295,7 +297,7 @@ export function Reports() {
     return Array.from(byEmployee.values())
       .sort((a, b) => b.revenue - a.revenue)
       .slice(0, 6);
-  }, [appointments, dateRange, employees]);
+  }, [appointments, dateRange, employees, t]);
 
   const revenueByCategory = useMemo(() => {
     const serviceById = new Map(services.map((service) => [service.id, service]));
@@ -304,11 +306,11 @@ export function Reports() {
 
     for (const sale of sales) {
       for (const item of sale.items) {
-        let category = "Other";
+        let category = t("Other");
         if (item.serviceId) {
-          category = serviceById.get(item.serviceId)?.category || "Uncategorized";
+          category = serviceById.get(item.serviceId)?.category || t("Uncategorized");
         } else if (item.productId) {
-          category = productById.get(item.productId)?.category || "Uncategorized";
+          category = productById.get(item.productId)?.category || t("Uncategorized");
         }
         byCategory.set(category, (byCategory.get(category) || 0) + item.lineTotal);
       }
@@ -323,7 +325,7 @@ export function Reports() {
       }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 6);
-  }, [products, sales, services]);
+  }, [products, sales, services, t]);
 
   const topClients = useMemo(() => {
     const byClient = new Map<string, { name: string; orders: number; revenue: number }>();
@@ -332,7 +334,7 @@ export function Reports() {
       if (!sale.clientId) continue;
       const client = clients.find((item) => item.id === sale.clientId);
       const entry = byClient.get(sale.clientId) || {
-        name: client?.name || "Unknown Client",
+        name: client?.name || t("Unknown Client"),
         orders: 0,
         revenue: 0,
       };
@@ -344,7 +346,7 @@ export function Reports() {
     return Array.from(byClient.values())
       .sort((a, b) => b.revenue - a.revenue)
       .slice(0, 6);
-  }, [clients, sales]);
+  }, [clients, sales, t]);
 
   const handleExportCsv = () => {
     if (sales.length === 0) {
@@ -362,7 +364,7 @@ export function Reports() {
       return [
         sale.createdAt.toISOString(),
         sale.id,
-        client?.name || "Walk-in",
+        client?.name || t("Walk-in"),
         sale.paymentMethod,
         sale.subtotal.toFixed(2),
         sale.tax.toFixed(2),
@@ -372,7 +374,7 @@ export function Reports() {
     });
 
     const csv = [
-      "date,receipt,client,payment,subtotal,tax,total,items",
+      t("date,receipt,client,payment,subtotal,tax,total,items"),
       ...rows,
     ].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -387,7 +389,7 @@ export function Reports() {
   const trendCard = (
     <Card key="trend">
       <CardHeader>
-        <CardTitle>Revenue Trend</CardTitle>
+        <CardTitle>{t("Revenue Trend")}</CardTitle>
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={300}>
@@ -411,7 +413,7 @@ export function Reports() {
               dataKey="revenue"
               stroke="hsl(var(--primary))"
               strokeWidth={2}
-              name="Revenue"
+              name={t("Revenue")}
             />
           </LineChart>
         </ResponsiveContainer>
@@ -422,7 +424,7 @@ export function Reports() {
   const serviceCard = (
     <Card key="services">
       <CardHeader>
-        <CardTitle>Top Services</CardTitle>
+        <CardTitle>{t("Top Services")}</CardTitle>
       </CardHeader>
       <CardContent>
         {servicePerformance.length > 0 ? (
@@ -451,14 +453,14 @@ export function Reports() {
                 key="bookings-bar"
                 dataKey="bookings"
                 fill="hsl(var(--primary))"
-                name="Bookings"
+                name={t("Bookings")}
                 radius={[4, 4, 0, 0]}
               />
             </BarChart>
           </ResponsiveContainer>
         ) : (
           <div className="h-[300px] flex items-center justify-center text-muted-foreground">
-            No completed services in this period.
+            {t("No completed services in this period.")}
           </div>
         )}
       </CardContent>
@@ -468,7 +470,7 @@ export function Reports() {
   const categoryCard = (
     <Card key="category">
       <CardHeader>
-        <CardTitle>Revenue by Category</CardTitle>
+        <CardTitle>{t("Revenue by Category")}</CardTitle>
       </CardHeader>
       <CardContent>
         {revenueByCategory.length > 0 ? (
@@ -506,7 +508,7 @@ export function Reports() {
           </ResponsiveContainer>
         ) : (
           <div className="h-[300px] flex items-center justify-center text-muted-foreground">
-            No revenue in this period.
+            {t("No revenue in this period.")}
           </div>
         )}
       </CardContent>
@@ -516,7 +518,7 @@ export function Reports() {
   const employeeCard = (
     <Card key="employees">
       <CardHeader>
-        <CardTitle>Employee Performance</CardTitle>
+        <CardTitle>{t("Employee Performance")}</CardTitle>
       </CardHeader>
       <CardContent>
         {employeePerformance.length > 0 ? (
@@ -544,14 +546,14 @@ export function Reports() {
                 key="emp-appointments"
                 dataKey="appointments"
                 fill="hsl(var(--chart-2))"
-                name="Appointments"
+                name={t("Appointments")}
                 radius={[0, 4, 4, 0]}
               />
             </BarChart>
           </ResponsiveContainer>
         ) : (
           <div className="h-[300px] flex items-center justify-center text-muted-foreground">
-            No employee activity in this period.
+            {t("No employee activity in this period.")}
           </div>
         )}
       </CardContent>
@@ -561,7 +563,7 @@ export function Reports() {
   const clientsCard = (
     <Card key="clients">
       <CardHeader>
-        <CardTitle>Top Clients</CardTitle>
+        <CardTitle>{t("Top Clients")}</CardTitle>
       </CardHeader>
       <CardContent>
         {topClients.length > 0 ? (
@@ -590,14 +592,14 @@ export function Reports() {
                 key="cli-revenue"
                 dataKey="revenue"
                 fill="hsl(var(--chart-3))"
-                name="Revenue"
+                name={t("Revenue")}
                 radius={[0, 4, 4, 0]}
               />
             </BarChart>
           </ResponsiveContainer>
         ) : (
           <div className="h-[300px] flex items-center justify-center text-muted-foreground">
-            No linked clients in this period.
+            {t("No linked clients in this period.")}
           </div>
         )}
       </CardContent>
@@ -617,26 +619,26 @@ export function Reports() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Reports & Analytics</h1>
+          <h1 className="text-3xl font-bold text-foreground">{t("Reports & Analytics")}</h1>
           <p className="text-muted-foreground mt-1">
-            Comprehensive insights into your business performance
+            {t("Comprehensive insights into your business performance")}
           </p>
         </div>
         <div className="flex items-center gap-3">
           <Button variant="outline" onClick={handleExportCsv} disabled={loading}>
             <Download className="w-4 h-4 mr-2" />
-            Export CSV
+            {t("Export CSV")}
           </Button>
           <Button onClick={() => window.print()} disabled={loading}>
             <FileText className="w-4 h-4 mr-2" />
-            Print / PDF
+            {t("Print / PDF")}
           </Button>
         </div>
       </div>
 
       {error && (
         <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600">
-          {error}
+          {t(error)}
         </div>
       )}
 
@@ -644,31 +646,31 @@ export function Reports() {
         <CardContent className="p-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="report-type">Report Type</Label>
+              <Label htmlFor="report-type">{t("Report Type")}</Label>
               <Select value={reportType} onValueChange={(value) => setReportType(value as ReportType)}>
                 <SelectTrigger id="report-type">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="sales">Sales Report</SelectItem>
-                  <SelectItem value="services">Service Performance</SelectItem>
-                  <SelectItem value="employees">Employee Performance</SelectItem>
-                  <SelectItem value="clients">Client Analytics</SelectItem>
+                  <SelectItem value="sales">{t("Sales Report")}</SelectItem>
+                  <SelectItem value="services">{t("Service Performance")}</SelectItem>
+                  <SelectItem value="employees">{t("Employee Performance")}</SelectItem>
+                  <SelectItem value="clients">{t("Client Analytics")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="date-range">Date Range</Label>
+              <Label htmlFor="date-range">{t("Date Range")}</Label>
               <Select value={dateRange} onValueChange={(value) => setDateRange(value as RangeKey)}>
                 <SelectTrigger id="date-range">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="last-7-days">Last 7 Days</SelectItem>
-                  <SelectItem value="last-30-days">Last 30 Days</SelectItem>
-                  <SelectItem value="last-90-days">Last 90 Days</SelectItem>
-                  <SelectItem value="this-year">This Year</SelectItem>
-                  <SelectItem value="last-year">Last Year</SelectItem>
+                  <SelectItem value="last-7-days">{t("Last 7 Days")}</SelectItem>
+                  <SelectItem value="last-30-days">{t("Last 30 Days")}</SelectItem>
+                  <SelectItem value="last-90-days">{t("Last 90 Days")}</SelectItem>
+                  <SelectItem value="this-year">{t("This Year")}</SelectItem>
+                  <SelectItem value="last-year">{t("Last Year")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -679,7 +681,7 @@ export function Reports() {
                 ) : (
                   <TrendingUp className="w-4 h-4 mr-2" />
                 )}
-                Refresh
+                {t("Refresh")}
               </Button>
             </div>
           </div>
@@ -691,7 +693,7 @@ export function Reports() {
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Total Revenue</p>
+                <p className="text-sm text-muted-foreground">{t("Total Revenue")}</p>
                 <p className="text-3xl font-bold mt-2">{formatMoney(metrics.revenue)}</p>
               </div>
               <DollarSign className="w-8 h-8 text-primary opacity-20" />
@@ -702,7 +704,7 @@ export function Reports() {
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Total Sales</p>
+                <p className="text-sm text-muted-foreground">{t("Total Sales")}</p>
                 <p className="text-3xl font-bold mt-2">{metrics.orders}</p>
               </div>
               <Calendar className="w-8 h-8 text-primary opacity-20" />
@@ -713,7 +715,7 @@ export function Reports() {
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Clients Served</p>
+                <p className="text-sm text-muted-foreground">{t("Clients Served")}</p>
                 <p className="text-3xl font-bold mt-2">{metrics.servedClients}</p>
               </div>
               <Users className="w-8 h-8 text-primary opacity-20" />
@@ -724,7 +726,7 @@ export function Reports() {
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Avg. Revenue/Sale</p>
+                <p className="text-sm text-muted-foreground">{t("Avg. Revenue/Sale")}</p>
                 <p className="text-3xl font-bold mt-2">{formatMoney(metrics.average)}</p>
               </div>
               <TrendingUp className="w-8 h-8 text-primary opacity-20" />

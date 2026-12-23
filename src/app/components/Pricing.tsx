@@ -3,28 +3,30 @@ import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { setPendingPlan, type SignupPlan } from "../../lib/pendingPlan";
+import { useI18n } from "../../i18n";
 
 interface PricingProps {
   onNavigate?: (page: string) => void;
 }
 
 export function Pricing({ onNavigate }: PricingProps) {
+  const { t } = useI18n();
   const plans = [
     {
-      name: "Free Trial",
+      name: t("Free Trial"),
       price: "0",
-      period: "7 Days",
-      description: "Perfect to get started",
+      period: t("7 Days"),
+      description: t("Perfect to get started"),
       features: [
-        "Full Feature Access",
-        "Unlimited Appointments",
-        "Staff Management",
-        "Inventory Tracking",
-        "Basic Reports",
-        "Email Support",
-        "No Credit Card Required"
+        t("Full Feature Access"),
+        t("Unlimited Appointments"),
+        t("Staff Management"),
+        t("Inventory Tracking"),
+        t("Basic Reports"),
+        t("Email Support"),
+        t("No Credit Card Required")
       ],
-      cta: "Start Free Trial",
+      cta: t("Start Free Trial"),
       plan: "trial" as SignupPlan,
       popular: false,
       icon: Sparkles,
@@ -32,21 +34,21 @@ export function Pricing({ onNavigate }: PricingProps) {
       buttonVariant: "outline" as const
     },
     {
-      name: "6-Month Plan",
+      name: t("6-Month Plan"),
       price: "99",
-      period: "per 6 months",
-      description: "Best for growing shops",
+      period: t("per 6 months"),
+      description: t("Best for growing shops"),
       features: [
-        "Everything in Free Trial",
-        "Unlimited Appointments",
-        "Advanced Inventory Management",
-        "Staff Performance Tracking",
-        "Reports & Analytics",
-        "Priority Support",
-        "Custom Branding",
-        "SMS Notifications"
+        t("Everything in Free Trial"),
+        t("Unlimited Appointments"),
+        t("Advanced Inventory Management"),
+        t("Staff Performance Tracking"),
+        t("Reports & Analytics"),
+        t("Priority Support"),
+        t("Custom Branding"),
+        t("SMS Notifications")
       ],
-      cta: "Choose Plan",
+      cta: t("Choose Plan"),
       plan: "six_months" as SignupPlan,
       popular: false,
       icon: Zap,
@@ -54,22 +56,22 @@ export function Pricing({ onNavigate }: PricingProps) {
       buttonVariant: "default" as const
     },
     {
-      name: "Annual Plan",
+      name: t("Annual Plan"),
       price: "189",
-      period: "per year",
-      description: "Maximum value & features",
+      period: t("per year"),
+      description: t("Maximum value & features"),
       features: [
-        "Everything in 6-Month Plan",
-        "Advanced Analytics Dashboard",
-        "Multi-Branch Support",
-        "Premium 24/7 Support",
-        "API Access",
-        "White Label Options",
-        "Custom Integrations",
-        "Dedicated Account Manager",
-        "Save $9 per year"
+        t("Everything in 6-Month Plan"),
+        t("Advanced Analytics Dashboard"),
+        t("Multi-Branch Support"),
+        t("Premium 24/7 Support"),
+        t("API Access"),
+        t("White Label Options"),
+        t("Custom Integrations"),
+        t("Dedicated Account Manager"),
+        t("Save $9 per year")
       ],
-      cta: "Choose Plan",
+      cta: t("Choose Plan"),
       plan: "yearly" as SignupPlan,
       popular: true,
       icon: Star,
@@ -94,13 +96,13 @@ export function Pricing({ onNavigate }: PricingProps) {
               variant="outline"
               onClick={() => onNavigate?.("login")}
             >
-              Sign In
+              {t("Sign In")}
             </Button>
             <Button
               className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700"
               onClick={() => onNavigate?.("register")}
             >
-              Get Started
+              {t("Get Started")}
             </Button>
           </div>
         </div>
@@ -109,13 +111,13 @@ export function Pricing({ onNavigate }: PricingProps) {
         <div className="text-center mb-16 pt-12">
           <Badge className="mb-4 bg-emerald-500/10 text-emerald-600 border-emerald-500/20 px-4 py-1.5">
             <Sparkles className="w-3.5 h-3.5 mr-1.5" />
-            Pricing Plans
+            {t("Pricing Plans")}
           </Badge>
           <h1 className="text-5xl font-bold mb-4 bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
-            Choose Your Perfect Plan
+            {t("Choose Your Perfect Plan")}
           </h1>
           <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-            Start with a free trial, no credit card required. Upgrade anytime to unlock premium features.
+            {t("Start with a free trial, no credit card required. Upgrade anytime to unlock premium features.")}
           </p>
         </div>
 
@@ -137,7 +139,7 @@ export function Pricing({ onNavigate }: PricingProps) {
                   <div className="absolute top-0 right-0 left-0">
                     <div className="bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs font-semibold py-2 px-4 text-center">
                       <Star className="w-3.5 h-3.5 inline mr-1 fill-current" />
-                      MOST POPULAR
+                      {t("MOST POPULAR")}
                     </div>
                   </div>
                 )}
@@ -219,20 +221,20 @@ export function Pricing({ onNavigate }: PricingProps) {
 
         {/* FAQ Section */}
         <div className="text-center max-w-3xl mx-auto">
-          <h2 className="text-2xl font-bold mb-4">Questions?</h2>
+          <h2 className="text-2xl font-bold mb-4">{t("Questions?")}</h2>
           <p className="text-muted-foreground mb-6">
-            Our team is here to help you choose the right plan for your barbershop.
+            {t("Our team is here to help you choose the right plan for your barbershop.")}
           </p>
           <div className="flex gap-4 justify-center">
             <Button variant="outline" size="lg">
-              Contact Sales
+              {t("Contact Sales")}
             </Button>
             <Button
               variant="default"
               size="lg"
               className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700"
             >
-              View Full Comparison
+              {t("View Full Comparison")}
             </Button>
           </div>
         </div>

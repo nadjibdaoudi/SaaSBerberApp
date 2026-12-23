@@ -2,6 +2,7 @@ import * as React from "react";
 import { X } from "lucide-react";
 import { cn } from "./utils";
 import { Button } from "./button";
+import { useI18n } from "../../../i18n";
 
 interface ModalProps {
   isOpen: boolean;
@@ -22,6 +23,7 @@ export function Modal({
   footer,
   size = "md",
 }: ModalProps) {
+  const { t } = useI18n();
   React.useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -65,7 +67,7 @@ export function Modal({
                 <p className="mt-1 text-sm text-muted-foreground">{description}</p>
               )}
             </div>
-            <Button variant="ghost" size="icon" onClick={onClose}>
+            <Button variant="ghost" size="icon" onClick={onClose} aria-label={t("Close")}>
               <X className="w-5 h-5" />
             </Button>
           </div>

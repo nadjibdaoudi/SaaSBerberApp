@@ -24,9 +24,11 @@ import { useShopContext } from "../../contexts/ShopContext";
 import { subscriptionsService } from "../../services/supabase/subscriptions.service";
 import { onboardingService } from "../../services/supabase/onboarding.service";
 import { clearPendingPlan, getPendingPlan } from "../../lib/pendingPlan";
+import { useI18n } from "../../i18n";
 import { Loader2 } from "lucide-react";
 
 export function Layout() {
+  const { t } = useI18n();
   const [currentPage, setCurrentPage] = useState("login");
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const [isRecovery, setIsRecovery] = useState(
@@ -65,7 +67,7 @@ export function Layout() {
         console.error("Automatic shop creation failed:", error);
         setEnsureError(
           error?.message ||
-            "We could not create your shop automatically. Please retry below."
+            t("We could not create your shop automatically. Please retry below.")
         );
       })
       .finally(() => {
@@ -194,7 +196,7 @@ export function Layout() {
           <div className="flex flex-col items-center gap-3">
             <Loader2 className="w-8 h-8 animate-spin text-primary" />
             <p className="text-sm text-muted-foreground">
-              {ensureBusy ? "Creating your shop..." : "Loading workspace..."}
+              {ensureBusy ? t("Creating your shop...") : t("Loading workspace...")}
             </p>
           </div>
         </div>

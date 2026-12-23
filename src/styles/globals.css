@@ -252,3 +252,12 @@ html {
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask-composite: exclude;
 }
+/* Arabic typography and RTL adjustments */
+html[dir='rtl'],
+html[dir='rtl'] body {
+  font-family: 'Tajawal', 'Cairo', 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
+}
+
+html[dir='rtl'] * {
+  letter-spacing: 0 !important;
+}

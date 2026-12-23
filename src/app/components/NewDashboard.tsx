@@ -43,6 +43,7 @@ import { useShopContext } from "../../contexts/ShopContext";
 import { employeesService, type Employee } from "../../services/supabase/employees.service";
 import { useSubscription } from "../../hooks/useSubscription";
 import { SetupChecklist, SubscriptionStatusCard } from "./SetupChecklist";
+import { useI18n } from "../../i18n";
 
 type Activity = {
   id: string;
@@ -89,14 +90,14 @@ function percentChange(current: number, previous: number): string | undefined {
   return `${change >= 0 ? "+" : ""}${change.toFixed(1)}%`;
 }
 
-function timeAgo(date: Date): string {
+function timeAgo(date: Date, t: (key: string, vars?: Record<string, string | number>) => string): string {
   const minutes = Math.max(0, Math.round((Date.now() - date.getTime()) / 60000));
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return t("just now");
+  if (minutes < 60) return t("{minutes} min ago", { minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+  if (hours < 24) return hours === 1 ? t("{hours} hour ago", { hours }) : t("{hours} hours ago", { hours });
   const days = Math.floor(hours / 24);
-  return `${days} ${days === 1 ? "day" : "days"} ago`;
+  return days === 1 ? t("{days} day ago", { days }) : t("{days} days ago", { days });
 }
 
 interface NewDashboardProps {
@@ -106,6 +107,7 @@ interface NewDashboardProps {
 export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
   const { shop } = useShopContext();
   const subscription = useSubscription();
+  const { t } = useI18n();
 
   const [clients, setClients] = useState<Client[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -146,11 +148,11 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
       setEmployees(employeeRows);
     } catch (err: any) {
       console.error("Dashboard load failed:", err);
-      setError(err.message || "Could not load the dashboard.");
+      setError(err.message || t("Could not load the dashboard."));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void load();
@@ -202,16 +204,16 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
 
     return [
       {
-        title: "Revenue This Month",
+        title: t("Revenue This Month"),
         value: formatMoney(currentRevenue),
         change: percentChange(currentRevenue, previousRevenue),
         changeType:
           currentRevenue >= previousRevenue ? ("positive" as const) : ("negative" as const),
         icon: DollarSign,
-        description: "vs last month",
+        description: t("vs last month"),
       },
       {
-        title: "Sales This Month",
+        title: t("Sales This Month"),
         value: currentSales.length.toString(),
         change: percentChange(currentSales.length, previousSales.length),
         changeType:
@@ -219,18 +221,18 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
             ? ("positive" as const)
             : ("negative" as const),
         icon: ShoppingCart,
-        description: "vs last month",
+        description: t("vs last month"),
       },
       {
-        title: "Active Clients",
+        title: t("Active Clients"),
         value: activeClients.toString(),
         change: joinedThisMonth > 0 ? `+${joinedThisMonth}` : undefined,
         changeType: "positive" as const,
         icon: Users,
-        description: "joined this month",
+        description: t("joined this month"),
       },
       {
-        title: "Appointments",
+        title: t("Appointments"),
         value: currentAppointments.length.toString(),
         change: percentChange(currentAppointments.length, previousAppointments.length),
         changeType:
@@ -238,10 +240,10 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
             ? ("positive" as const)
             : ("negative" as const),
         icon: Calendar,
-        description: "this month",
+        description: t("this month"),
       },
     ];
-  }, [appointments, clients, sales, currency]);
+  }, [appointments, clients, sales, currency, t]);
 
   const revenueData = useMemo(() => {
     const now = new Date();
@@ -378,11 +380,13 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
       items.push({
         id: `sale-${sale.id}`,
         type: "payment",
-        title: `Sale ${sale.id.slice(0, 8).toUpperCase()}`,
-        description: `${formatMoney(sale.total)} · ${sale.items.length} item${
-          sale.items.length === 1 ? "" : "s"
+        title: t("Sale {id}", { id: sale.id.slice(0, 8).toUpperCase() }),
+        description: `${formatMoney(sale.total)} · ${
+          sale.items.length === 1
+            ? t("{count} item", { count: sale.items.length })
+            : t("{count} items", { count: sale.items.length })
         }`,
-        time: timeAgo(sale.createdAt),
+        time: timeAgo(sale.createdAt, t),
         user: sale.clientId ? clientById.get(sale.clientId)?.name : undefined,
         status: "success",
         timestamp: sale.createdAt,
@@ -396,9 +400,9 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
       items.push({
         id: `client-${client.id}`,
         type: "user",
-        title: "New client registered",
-        description: `${client.name} joined the shop`,
-        time: timeAgo(timestamp),
+        title: t("New client registered"),
+        description: t("{name} joined the shop", { name: client.name }),
+        time: timeAgo(timestamp, t),
         user: client.name,
         status: "success",
         timestamp,
@@ -416,11 +420,12 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
       items.push({
         id: `appointment-${appointment.id}`,
         type: "appointment",
-        title: "Appointment scheduled",
-        description: `${clientById.get(appointment.clientId)?.name || "Client"} · ${
-          appointment.date.toLocaleDateString()
-        } at ${appointment.time}`,
-        time: timeAgo(timestamp),
+        title: t("Appointment scheduled"),
+        description: `${clientById.get(appointment.clientId)?.name || t("Client")} · ${t(
+          "{date} at {time}",
+          { date: appointment.date.toLocaleDateString(), time: appointment.time }
+        )}`,
+        time: timeAgo(timestamp, t),
         status:
           appointment.status === "cancelled"
             ? "error"
@@ -435,7 +440,7 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
       .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
       .slice(0, 8)
       .map(({ timestamp, ...activity }) => activity);
-  }, [appointments, clients, sales, currency]);
+  }, [appointments, clients, sales, currency, t]);
 
   const notifications = useMemo<Notification[]>(() => {
     const items: Notification[] = [];
@@ -446,9 +451,12 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
       items.push({
         id: "out-of-stock",
         type: "error",
-        title: "Out of stock",
-        message: `${outOfStock.length} product${outOfStock.length === 1 ? " is" : "s are"} unavailable.`,
-        time: "now",
+        title: t("Out of stock"),
+        message:
+          outOfStock.length === 1
+            ? t("{count} product is unavailable.", { count: outOfStock.length })
+            : t("{count} products are unavailable.", { count: outOfStock.length }),
+        time: t("now"),
         read: false,
       });
     }
@@ -457,9 +465,12 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
       items.push({
         id: "low-stock",
         type: "warning",
-        title: "Low stock",
-        message: `${lowStock.length} product${lowStock.length === 1 ? " is" : "s are"} below 10 units.`,
-        time: "now",
+        title: t("Low stock"),
+        message:
+          lowStock.length === 1
+            ? t("{count} product is below 10 units.", { count: lowStock.length })
+            : t("{count} products are below 10 units.", { count: lowStock.length }),
+        time: t("now"),
         read: false,
       });
     }
@@ -468,20 +479,21 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
       items.push({
         id: "subscription-expired",
         type: "error",
-        title: "Subscription expired",
-        message: "Choose a plan to keep using all features.",
-        time: "now",
+        title: t("Subscription expired"),
+        message: t("Choose a plan to keep using all features."),
+        time: t("now"),
         read: false,
       });
     } else if (subscription.is_active && subscription.days_remaining <= 7) {
       items.push({
         id: "subscription-ending",
         type: "info",
-        title: "Subscription ending soon",
-        message: `${subscription.days_remaining} day${
-          subscription.days_remaining === 1 ? "" : "s"
-        } left on your plan.`,
-        time: "now",
+        title: t("Subscription ending soon"),
+        message:
+          subscription.days_remaining === 1
+            ? t("{count} day left on your plan.", { count: subscription.days_remaining })
+            : t("{count} days left on your plan.", { count: subscription.days_remaining }),
+        time: t("now"),
         read: false,
       });
     }
@@ -495,17 +507,18 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
       items.push({
         id: "today-appointments",
         type: "success",
-        title: "Today's appointments",
-        message: `${todaysAppointments.length} appointment${
-          todaysAppointments.length === 1 ? "" : "s"
-        } scheduled for today.`,
-        time: "today",
+        title: t("Today's appointments"),
+        message:
+          todaysAppointments.length === 1
+            ? t("{count} appointment scheduled for today.", { count: todaysAppointments.length })
+            : t("{count} appointments scheduled for today.", { count: todaysAppointments.length }),
+        time: t("today"),
         read: false,
       });
     }
 
     return items.map((item) => ({ ...item, read: readNotifications.has(item.id) }));
-  }, [appointments, products, readNotifications, subscription]);
+  }, [appointments, products, readNotifications, subscription, t]);
 
   const hasRevenue = revenueData.some((entry) => entry.revenue > 0);
 
@@ -513,9 +526,11 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
+          <h1 className="text-3xl font-bold text-foreground">{t("Dashboard")}</h1>
           <p className="text-muted-foreground mt-1">
-            Welcome back{shop?.name ? ` to ${shop.name}` : ""}. Here is what is happening today.
+            {shop?.name
+              ? t("Welcome back to {shop}. Here is what is happening today.", { shop: shop.name })
+              : t("Welcome back. Here is what is happening today.")}
           </p>
         </div>
         <Button variant="outline" onClick={() => void load()} disabled={loading}>
@@ -524,7 +539,7 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
           ) : (
             <RefreshCw className="w-4 h-4 mr-2" />
           )}
-          Refresh
+          {t("Refresh")}
         </Button>
       </div>
 
@@ -550,7 +565,7 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <TrendingUp className="w-5 h-5 text-primary" />
-              Revenue · last 6 months
+              {t("Revenue · last 6 months")}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -576,15 +591,15 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
                     dataKey="revenue"
                     stroke="hsl(var(--primary))"
                     strokeWidth={2}
-                    name="Revenue"
+                    name={t("Revenue")}
                   />
                 </LineChart>
               </ResponsiveContainer>
             ) : (
               <div className="h-[300px] flex flex-col items-center justify-center text-muted-foreground gap-2">
                 <TrendingUp className="w-10 h-10 opacity-20" />
-                <p>No sales recorded yet.</p>
-                <p className="text-sm">Sales from the Point of Sale will appear here.</p>
+                <p>{t("No sales recorded yet.")}</p>
+                <p className="text-sm">{t("Sales from the Point of Sale will appear here.")}</p>
               </div>
             )}
           </CardContent>
@@ -594,7 +609,7 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Package className="w-5 h-5 text-primary" />
-              Top Products
+              {t("Top Products")}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -625,7 +640,7 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
                     key="sales-bar"
                     dataKey="revenue"
                     fill="hsl(var(--primary))"
-                    name="Revenue"
+                    name={t("Revenue")}
                     radius={[4, 4, 0, 0]}
                   />
                 </BarChart>
@@ -633,7 +648,7 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
             ) : (
               <div className="h-[300px] flex flex-col items-center justify-center text-muted-foreground gap-2">
                 <Package className="w-10 h-10 opacity-20" />
-                <p>No product sales yet.</p>
+                <p>{t("No product sales yet.")}</p>
               </div>
             )}
           </CardContent>
@@ -647,15 +662,15 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-3">
               <div>
-                <p className="text-sm text-muted-foreground">Today's Performance</p>
+                <p className="text-sm text-muted-foreground">{t("Today's Performance")}</p>
                 <p className="text-2xl font-bold mt-1">{formatMoney(todayRevenue)}</p>
               </div>
               <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center"><BadgeDollarSign className="w-6 h-6 text-primary" /></div>
             </div>
             <div className="space-y-1 text-xs text-muted-foreground">
-              <div className="flex justify-between"><span>Paid sales</span><span className="font-medium text-foreground">{todayPaidSales.length}</span></div>
-              <div className="flex justify-between"><span>Appointments today</span><span className="font-medium text-foreground">{todayAppointments.length}</span></div>
-              <div className="flex justify-between"><span>Completed</span><span className="font-medium text-foreground">{todayCompleted}</span></div>
+              <div className="flex justify-between"><span>{t("Paid sales")}</span><span className="font-medium text-foreground">{todayPaidSales.length}</span></div>
+              <div className="flex justify-between"><span>{t("Appointments today")}</span><span className="font-medium text-foreground">{todayAppointments.length}</span></div>
+              <div className="flex justify-between"><span>{t("Completed")}</span><span className="font-medium text-foreground">{todayCompleted}</span></div>
             </div>
           </CardContent>
         </Card>
@@ -664,17 +679,17 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-3">
               <div>
-                <p className="text-sm text-muted-foreground">Best Barber (this month)</p>
+                <p className="text-sm text-muted-foreground">{t("Best Barber (this month)")}</p>
                 <p className="text-xl font-bold mt-1 truncate">{bestBarber?.name || "—"}</p>
               </div>
               <div className="w-12 h-12 rounded-full bg-yellow-500/10 flex items-center justify-center"><Trophy className="w-6 h-6 text-yellow-500" /></div>
             </div>
             {bestBarber ? (
               <div className="space-y-1 text-xs text-muted-foreground">
-                <div className="flex justify-between"><span>Revenue</span><span className="font-medium text-foreground">{formatMoney(bestBarber.revenue)}</span></div>
-                <div className="flex justify-between"><span>Bookings</span><span className="font-medium text-foreground">{bestBarber.bookings}</span></div>
+                <div className="flex justify-between"><span>{t("Revenue")}</span><span className="font-medium text-foreground">{formatMoney(bestBarber.revenue)}</span></div>
+                <div className="flex justify-between"><span>{t("Bookings")}</span><span className="font-medium text-foreground">{bestBarber.bookings}</span></div>
               </div>
-            ) : <p className="text-xs text-muted-foreground">No barber sales/bookings yet.</p>}
+            ) : <p className="text-xs text-muted-foreground">{t("No barber sales/bookings yet.")}</p>}
           </CardContent>
         </Card>
 
@@ -682,12 +697,12 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-3">
               <div>
-                <p className="text-sm text-muted-foreground">Customer Retention</p>
+                <p className="text-sm text-muted-foreground">{t("Customer Retention")}</p>
                 <p className="text-2xl font-bold mt-1">{retention.rate.toFixed(0)}%</p>
               </div>
               <div className="w-12 h-12 rounded-full bg-green-500/10 flex items-center justify-center"><UserCheck className="w-6 h-6 text-green-500" /></div>
             </div>
-            <p className="text-xs text-muted-foreground">Returning clients: <span className="font-medium text-foreground">{retention.returning}</span> / {retention.total} visited clients</p>
+            <p className="text-xs text-muted-foreground">{t("Returning clients:")} <span className="font-medium text-foreground">{retention.returning}</span> / {t("{total} visited clients", { total: retention.total })}</p>
             <div className="mt-3 h-2 rounded-full bg-muted overflow-hidden"><div className="h-full bg-green-500 rounded-full" style={{ width: `${Math.min(retention.rate,100)}%` }} /></div>
           </CardContent>
         </Card>
@@ -696,13 +711,13 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-3">
               <div>
-                <p className="text-sm text-muted-foreground">Unpaid Transactions</p>
+                <p className="text-sm text-muted-foreground">{t("Unpaid Transactions")}</p>
                 <p className="text-2xl font-bold mt-1">{formatMoney(unpaidTotal)}</p>
               </div>
               <div className="w-12 h-12 rounded-full bg-red-500/10 flex items-center justify-center"><AlertTriangle className="w-6 h-6 text-red-500" /></div>
             </div>
-            <p className="text-xs text-muted-foreground">Uncollected sales: <span className="font-medium text-foreground">{unpaidSales.length}</span></p>
-            <p className="text-xs text-muted-foreground mt-1">Mark sales as Paid/Unpaid in POS.</p>
+            <p className="text-xs text-muted-foreground">{t("Uncollected sales:")} <span className="font-medium text-foreground">{unpaidSales.length}</span></p>
+            <p className="text-xs text-muted-foreground mt-1">{t("Mark sales as Paid/Unpaid in POS.")}</p>
           </CardContent>
         </Card>
       </div>
@@ -710,29 +725,33 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Target className="w-5 h-5 text-primary" />Monthly Goal</CardTitle>
+            <CardTitle className="flex items-center gap-2"><Target className="w-5 h-5 text-primary" />{t("Monthly Goal")}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex items-end justify-between gap-4 mb-3">
               <div>
                 <p className="text-3xl font-bold">{formatMoney(monthRevenue)}</p>
-                <p className="text-sm text-muted-foreground">of {monthlyGoal > 0 ? formatMoney(monthlyGoal) : "no goal set"} this month</p>
+                <p className="text-sm text-muted-foreground">
+                  {monthlyGoal > 0
+                    ? t("of {goal} this month", { goal: formatMoney(monthlyGoal) })
+                    : t("no goal set this month")}
+                </p>
               </div>
               <div className="text-right">
                 <p className="text-2xl font-bold text-primary">{monthlyGoal > 0 ? `${goalPercent.toFixed(0)}%` : "—"}</p>
-                <p className="text-xs text-muted-foreground">achieved</p>
+                <p className="text-xs text-muted-foreground">{t("achieved")}</p>
               </div>
             </div>
             <div className="h-3 rounded-full bg-muted overflow-hidden">
               <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${monthlyGoal > 0 ? Math.min(goalPercent,100) : 0}%` }} />
             </div>
-            {monthlyGoal <= 0 && <p className="text-xs text-muted-foreground mt-3">Set a monthly revenue goal in Settings to track progress.</p>}
+            {monthlyGoal <= 0 && <p className="text-xs text-muted-foreground mt-3">{t("Set a monthly revenue goal in Settings to track progress.")}</p>}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Clock className="w-5 h-5 text-primary" />Peak Hours</CardTitle>
+            <CardTitle className="flex items-center gap-2"><Clock className="w-5 h-5 text-primary" />{t("Peak Hours")}</CardTitle>
           </CardHeader>
           <CardContent>
             {peakHours.length > 0 ? (
@@ -743,13 +762,17 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
                     <div key={p.hour} className="flex items-center gap-3">
                       <div className="w-14 text-sm font-medium">{p.hour}</div>
                       <div className="flex-1 h-2.5 rounded-full bg-muted overflow-hidden"><div className="h-full bg-primary/80 rounded-full" style={{ width: `${(p.count / max) * 100}%` }} /></div>
-                      <div className="w-16 text-xs text-muted-foreground text-right">{p.count} appt{p.count === 1 ? "" : "s"}</div>
+                      <div className="w-16 text-xs text-muted-foreground text-right">
+                        {p.count === 1
+                          ? t("{count} appt", { count: p.count })
+                          : t("{count} appts", { count: p.count })}
+                      </div>
                     </div>
                   );
                 })}
               </div>
             ) : (
-              <div className="py-8 text-center text-muted-foreground text-sm">No appointment data yet.</div>
+              <div className="py-8 text-center text-muted-foreground text-sm">{t("No appointment data yet.")}</div>
             )}
           </CardContent>
         </Card>
@@ -758,7 +781,7 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Calendar className="w-5 h-5 text-primary" />Upcoming Appointments</CardTitle>
+            <CardTitle className="flex items-center gap-2"><Calendar className="w-5 h-5 text-primary" />{t("Upcoming Appointments")}</CardTitle>
           </CardHeader>
           <CardContent>
             {upcomingAppointments.length > 0 ? (
@@ -768,28 +791,28 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
                   return (
                     <div key={appt.id} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/30 border">
                       <div className="min-w-0">
-                        <p className="font-medium text-sm truncate">{client?.name || "Client"}</p>
-                        <p className="text-xs text-muted-foreground">{appt.date.toLocaleDateString()} · {appt.time}</p>
+                        <p className="font-medium text-sm truncate">{client?.name || t("Client")}</p>
+                        <p className="text-xs text-muted-foreground">{t("{date} at {time}", { date: appt.date.toLocaleDateString(), time: appt.time })}</p>
                         {appt.notes?.includes("Online booking") ? (
                           <span className="inline-block mt-1 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-primary/10 text-primary">
-                            Website booking
+                            {t("Website booking")}
                           </span>
                         ) : null}
                       </div>
-                      <span className={`text-xs px-2 py-1 rounded-full capitalize ${appt.status === 'confirmed' ? 'bg-green-500/10 text-green-600' : 'bg-yellow-500/10 text-yellow-600'}`}>{appt.status}</span>
+                      <span className={`text-xs px-2 py-1 rounded-full capitalize ${appt.status === 'confirmed' ? 'bg-green-500/10 text-green-600' : 'bg-yellow-500/10 text-yellow-600'}`}>{t(appt.status)}</span>
                     </div>
                   );
                 })}
               </div>
             ) : (
-              <div className="py-8 text-center text-muted-foreground text-sm">No upcoming appointments.</div>
+              <div className="py-8 text-center text-muted-foreground text-sm">{t("No upcoming appointments.")}</div>
             )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><AlertTriangle className="w-5 h-5 text-orange-500" />Low Stock Alert</CardTitle>
+            <CardTitle className="flex items-center gap-2"><AlertTriangle className="w-5 h-5 text-orange-500" />{t("Low Stock Alert")}</CardTitle>
           </CardHeader>
           <CardContent>
             {lowStockProducts.length > 0 ? (
@@ -798,16 +821,16 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
                   <div key={p.id} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/30 border">
                     <div className="min-w-0">
                       <p className="font-medium text-sm truncate">{p.name}</p>
-                      <p className="text-xs text-muted-foreground">{p.category || "Product"}</p>
+                      <p className="text-xs text-muted-foreground">{p.category || t("Product")}</p>
                     </div>
                     <span className={`text-xs px-2 py-1 rounded-full font-medium ${p.stock === 0 ? 'bg-red-500/10 text-red-600' : 'bg-orange-500/10 text-orange-600'}`}>
-                      {p.stock === 0 ? 'Out of stock' : `${p.stock} left`}
+                      {p.stock === 0 ? t("Out of stock") : t("{count} left", { count: p.stock })}
                     </span>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="py-8 text-center text-muted-foreground text-sm">Stock levels look good.</div>
+              <div className="py-8 text-center text-muted-foreground text-sm">{t("Stock levels look good.")}</div>
             )}
           </CardContent>
         </Card>

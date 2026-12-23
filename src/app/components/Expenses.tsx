@@ -11,9 +11,11 @@ import { Modal } from "./ui/modal";
 import { useToast } from "../../hooks/useToast";
 import { ToastContainer } from "../../components/ToastContainer";
 import { useShopContext } from "../../contexts/ShopContext";
+import { useI18n } from "../../i18n";
 
 export function Expenses() {
   const { shop } = useShopContext();
+  const { t } = useI18n();
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -55,11 +57,11 @@ export function Expenses() {
 
     const title = formData.title?.trim();
     if (!title) {
-      showToast("Expense title is required", "warning");
+      showToast(t("Expense title is required"), "warning");
       return;
     }
     if ((formData.amount ?? 0) <= 0) {
-      showToast("Amount must be greater than zero", "warning");
+      showToast(t("Amount must be greater than zero"), "warning");
       return;
     }
 
@@ -75,37 +77,37 @@ export function Expenses() {
       setSaving(true);
       if (editingExpense && editingExpense.id) {
         await expensesService.updateExpense(editingExpense.id, payload);
-        showToast("Expense updated successfully", "success");
+        showToast(t("Expense updated successfully"), "success");
       } else {
         await expensesService.addExpense(payload as Omit<Expense, "id">);
-        showToast("Expense added successfully", "success");
+        showToast(t("Expense added successfully"), "success");
       }
       setIsModalOpen(false);
       setEditingExpense(null);
       setFormData({});
     } catch (error: any) {
       console.error("Failed to save expense:", error);
-      showToast(error.message || "Failed to save expense", "error");
+      showToast(error.message || t("Failed to save expense"), "error");
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this expense?")) return;
+    if (!confirm(t("Are you sure you want to delete this expense?"))) return;
 
     try {
       await expensesService.deleteExpense(id);
-      showToast("Expense deleted successfully", "success");
+      showToast(t("Expense deleted successfully"), "success");
     } catch (error: any) {
       console.error("Failed to delete expense:", error);
-      showToast(error.message || "Failed to delete expense", "error");
+      showToast(error.message || t("Failed to delete expense"), "error");
     }
   };
 
   const columns: Column<Expense>[] = [
     {
-      label: "Title",
+      label: t("Title"),
       key: "title",
       render: (item) => (
         <div>
@@ -115,22 +117,22 @@ export function Expenses() {
       ),
     },
     {
-      label: "Category",
+      label: t("Category"),
       key: "category",
-      render: (item) => <Badge variant="secondary">{item.category}</Badge>,
+      render: (item) => <Badge variant="secondary">{t(item.category)}</Badge>,
     },
     {
-      label: "Date",
+      label: t("Date"),
       key: "date",
       render: (item) => item.date.toLocaleDateString(),
     },
     {
-      label: "Amount",
+      label: t("Amount"),
       key: "amount",
       render: (item) => <div className="font-semibold">{formatMoney(item.amount)}</div>,
     },
     {
-      label: "Actions",
+      label: t("Actions"),
       key: "id",
       render: (item) => (
         <div className="flex items-center gap-2">
@@ -162,27 +164,27 @@ export function Expenses() {
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Expenses</h1>
-          <p className="text-muted-foreground mt-1">Track and manage your business expenses.</p>
+          <h1 className="text-3xl font-bold text-foreground">{t("Expenses")}</h1>
+          <p className="text-muted-foreground mt-1">{t("Track and manage your business expenses.")}</p>
         </div>
         <Button onClick={() => {
           setEditingExpense(null);
           setFormData({ date: new Date() });
           setIsModalOpen(true);
         }}>
-          <Plus className="mr-2 h-4 w-4" /> Add Expense
+          <Plus className="mr-2 h-4 w-4" /> {t("Add Expense")}
         </Button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
+            <CardTitle className="text-sm font-medium">{t("Total Expenses")}</CardTitle>
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{formatMoney(totalExpenses)}</div>
-            <p className="text-xs text-muted-foreground mt-1">All time</p>
+            <p className="text-xs text-muted-foreground mt-1">{t("All time")}</p>
           </CardContent>
         </Card>
       </div>
@@ -190,11 +192,11 @@ export function Expenses() {
       <Card>
         <CardHeader>
           <div className="flex justify-between items-center">
-            <CardTitle>Expense History</CardTitle>
+            <CardTitle>{t("Expense History")}</CardTitle>
             <div className="relative w-72">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search expenses..."
+                placeholder={t("Search expenses...")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9"
@@ -210,21 +212,21 @@ export function Expenses() {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingExpense ? "Edit Expense" : "Add Expense"}
+        title={editingExpense ? t("Edit Expense") : t("Add Expense")}
       >
         <form onSubmit={handleSave} className="space-y-4 pt-4">
           <div className="space-y-2">
-            <label className="text-sm font-medium">Title</label>
+            <label className="text-sm font-medium">{t("Title")}</label>
             <Input
               required
               value={formData.title || ""}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-              placeholder="e.g. Monthly Rent"
+              placeholder={t("e.g. Monthly Rent")}
             />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium">Amount ({currency})</label>
+              <label className="text-sm font-medium">{t("Amount ({currency})", { currency })}</label>
               <Input
                 required
                 type="number"
@@ -235,24 +237,24 @@ export function Expenses() {
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">Category</label>
+              <label className="text-sm font-medium">{t("Category")}</label>
               <Select
                 value={formData.category || ""}
                 onValueChange={(value) => setFormData({ ...formData, category: value })}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select..." />
+                  <SelectValue placeholder={t("Select...")} />
                 </SelectTrigger>
                 <SelectContent>
                   {categories.map((c) => (
-                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                    <SelectItem key={c} value={c}>{t(c)}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
           </div>
           <div className="space-y-2">
-            <label className="text-sm font-medium">Date</label>
+            <label className="text-sm font-medium">{t("Date")}</label>
             <Input
               required
               type="date"
@@ -263,7 +265,7 @@ export function Expenses() {
             />
           </div>
           <div className="space-y-2">
-            <label className="text-sm font-medium">Description (Optional)</label>
+            <label className="text-sm font-medium">{t("Description (Optional)")}</label>
             <Input
               value={formData.description || ""}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -271,10 +273,10 @@ export function Expenses() {
           </div>
           <div className="flex justify-end gap-2 mt-6">
             <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? "Saving..." : editingExpense ? "Save Changes" : "Add Expense"}
+              {saving ? t("Saving...") : editingExpense ? t("Save Changes") : t("Add Expense")}
             </Button>
           </div>
         </form>

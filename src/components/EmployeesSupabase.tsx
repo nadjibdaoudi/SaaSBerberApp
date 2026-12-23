@@ -11,6 +11,7 @@ import { employeesService, Employee } from "../services/supabase/employees.servi
 import { servicesService, Service } from "../services/supabase/services.service";
 import { useToast } from "../hooks/useToast";
 import { ToastContainer } from "./ToastContainer";
+import { useI18n } from "../i18n";
 
 const SCHEDULE_DAYS = [
   { value: 0, label: "Sun" },
@@ -32,6 +33,19 @@ function defaultSchedule() {
 }
 
 export function EmployeesSupabase() {
+  const { t } = useI18n();
+  const roleLabel: Record<string, string> = {
+    admin: "Admin",
+    manager: "Manager",
+    stylist: "Stylist",
+    technician: "Technician",
+    receptionist: "Receptionist",
+  };
+  const employeeStatusLabel: Record<string, string> = {
+    active: "Active",
+    "on-leave": "On Leave",
+    inactive: "Inactive",
+  };
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -76,7 +90,7 @@ export function EmployeesSupabase() {
   const columns: Column<Employee>[] = [
     {
       key: "name",
-      label: "Employee",
+      label: t("Employee"),
       sortable: true,
       render: (employee) => (
         <div className="flex items-center gap-3">
@@ -95,17 +109,17 @@ export function EmployeesSupabase() {
     },
     {
       key: "role",
-      label: "Role",
+      label: t("Role"),
       sortable: true,
       render: (employee) => (
         <Badge variant="outline" className="capitalize">
-          {employee.role}
+          {t(roleLabel[employee.role] || employee.role)}
         </Badge>
       ),
     },
     {
       key: "serviceIds",
-      label: "Assigned Services",
+      label: t("Assigned Services"),
       render: (employee) => {
         const assignedServices = services.filter((svc) =>
           employee.serviceIds.includes(svc.id || "")
@@ -123,7 +137,7 @@ export function EmployeesSupabase() {
               </Badge>
             )}
             {assignedServices.length === 0 && (
-              <span className="text-xs text-muted-foreground">No services</span>
+              <span className="text-xs text-muted-foreground">{t("No services")}</span>
             )}
           </div>
         );
@@ -131,7 +145,7 @@ export function EmployeesSupabase() {
     },
     {
       key: "appointmentsCount",
-      label: "Appointments",
+      label: t("Appointments"),
       sortable: true,
       render: (employee) => (
         <div className="flex items-center gap-1">
@@ -142,7 +156,7 @@ export function EmployeesSupabase() {
     },
     {
       key: "rating",
-      label: "Rating",
+      label: t("Rating"),
       sortable: true,
       render: (employee) => (
         <div className="flex items-center gap-1">
@@ -155,17 +169,17 @@ export function EmployeesSupabase() {
     },
     {
       key: "commission",
-      label: "Commission",
+      label: t("Commission"),
       render: (employee) => (
         <div className="text-xs text-muted-foreground">
-          <div>Svc: <span className="font-medium text-foreground">{employee.commissionRateServices || 0}%</span></div>
-          <div>Prod: <span className="font-medium text-foreground">{employee.commissionRateProducts || 0}%</span></div>
+          <div>{t("Svc:")} <span className="font-medium text-foreground">{employee.commissionRateServices || 0}%</span></div>
+          <div>{t("Prod:")} <span className="font-medium text-foreground">{employee.commissionRateProducts || 0}%</span></div>
         </div>
       ),
     },
     {
       key: "status",
-      label: "Status",
+      label: t("Status"),
       render: (employee) => {
         const statusConfig = {
           active: "bg-green-500/10 text-green-600 border-green-500/20",
@@ -174,14 +188,14 @@ export function EmployeesSupabase() {
         };
         return (
           <Badge variant="outline" className={statusConfig[employee.status]}>
-            {employee.status}
+            {t(employeeStatusLabel[employee.status] || employee.status)}
           </Badge>
         );
       },
     },
     {
       key: "actions",
-      label: "Actions",
+      label: t("Actions"),
       render: (employee) => (
         <div className="flex items-center gap-2">
           <Button
@@ -219,14 +233,14 @@ export function EmployeesSupabase() {
   };
 
   const handleDelete = async (employee: Employee) => {
-    if (!confirm(`Are you sure you want to remove "${employee.name}"?`)) return;
+    if (!confirm(t('Are you sure you want to remove "{name}"?', { name: employee.name }))) return;
 
     try {
       await employeesService.deleteEmployee(employee.id!);
-      showToast("Employee removed successfully", "success");
+      showToast(t("Employee removed successfully"), "success");
     } catch (error) {
       console.error("Error deleting employee:", error);
-      showToast("Failed to remove employee", "error");
+      showToast(t("Failed to remove employee"), "error");
     }
   };
 
@@ -237,7 +251,7 @@ export function EmployeesSupabase() {
     try {
       if (editingEmployee) {
         await employeesService.updateEmployee(editingEmployee.id!, formData);
-        showToast("Employee updated successfully", "success");
+        showToast(t("Employee updated successfully"), "success");
       } else {
         await employeesService.addEmployee({
           name: formData.name || "",
@@ -255,14 +269,14 @@ export function EmployeesSupabase() {
           commissionRateProducts: Number(formData.commissionRateProducts || 0),
           schedule: formData.schedule,
         });
-        showToast("Employee added successfully", "success");
+        showToast(t("Employee added successfully"), "success");
       }
       setIsModalOpen(false);
       setEditingEmployee(null);
       setFormData({});
     } catch (error) {
       console.error("Error saving employee:", error);
-      showToast("Failed to save employee", "error");
+      showToast(t("Failed to save employee"), "error");
     } finally {
       setSubmitting(false);
     }
@@ -317,20 +331,20 @@ export function EmployeesSupabase() {
       <ToastContainer toasts={toasts} onRemove={removeToast} />
 
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Employees</h1>
+        <h1 className="text-3xl font-bold text-foreground">{t("Employees")}</h1>
         <p className="text-muted-foreground mt-1">
-          Manage your team, roles, and performance
+          {t("Manage your team, roles, and performance")}
         </p>
       </div>
 
       <DataTable
         data={employees}
         columns={columns}
-        searchPlaceholder="Search employees..."
+        searchPlaceholder={t("Search employees...")}
         actions={
           <Button onClick={openAddModal}>
             <Plus className="w-4 h-4 mr-2" />
-            Add Employee
+            {t("Add Employee")}
           </Button>
         }
       />
@@ -338,8 +352,8 @@ export function EmployeesSupabase() {
       <Modal
         isOpen={isModalOpen}
         onClose={() => !submitting && setIsModalOpen(false)}
-        title={editingEmployee ? "Edit Employee" : "Add New Employee"}
-        description="Manage employee details and role"
+        title={editingEmployee ? t("Edit Employee") : t("Add New Employee")}
+        description={t("Manage employee details and role")}
         footer={
           <>
             <Button
@@ -347,18 +361,18 @@ export function EmployeesSupabase() {
               onClick={() => setIsModalOpen(false)}
               disabled={submitting}
             >
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button onClick={handleSubmit} disabled={submitting}>
               {submitting ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Saving...
+                  {t("Saving...")}
                 </>
               ) : editingEmployee ? (
-                "Update Employee"
+                t("Update Employee")
               ) : (
-                "Create Employee"
+                t("Create Employee")
               )}
             </Button>
           </>
@@ -366,7 +380,7 @@ export function EmployeesSupabase() {
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="name">Full Name *</Label>
+            <Label htmlFor="name">{t("Full Name *")}</Label>
             <Input
               id="name"
               value={formData.name || ""}
@@ -378,7 +392,7 @@ export function EmployeesSupabase() {
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="email">Email *</Label>
+              <Label htmlFor="email">{t("Email *")}</Label>
               <Input
                 id="email"
                 type="email"
@@ -389,7 +403,7 @@ export function EmployeesSupabase() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="phone">Phone *</Label>
+              <Label htmlFor="phone">{t("Phone *")}</Label>
               <Input
                 id="phone"
                 type="tel"
@@ -403,7 +417,7 @@ export function EmployeesSupabase() {
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="role">Role *</Label>
+              <Label htmlFor="role">{t("Role *")}</Label>
               <Select
                 value={formData.role || ""}
                 onValueChange={(value: Employee["role"]) =>
@@ -412,19 +426,19 @@ export function EmployeesSupabase() {
                 disabled={submitting}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select role" />
+                  <SelectValue placeholder={t("Select role")} />
                 </SelectTrigger>
                 <SelectContent>
                   {roles.map((role) => (
                     <SelectItem key={role} value={role} className="capitalize">
-                      {role}
+                      {t(roleLabel[role] || role)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="hireDate">Hire Date</Label>
+              <Label htmlFor="hireDate">{t("Hire Date")}</Label>
               <Input
                 id="hireDate"
                 type="date"
@@ -442,7 +456,7 @@ export function EmployeesSupabase() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="status">Status</Label>
+            <Label htmlFor="status">{t("Status")}</Label>
             <Select
               value={formData.status || "active"}
               onValueChange={(value: Employee["status"]) =>
@@ -454,16 +468,16 @@ export function EmployeesSupabase() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="on-leave">On Leave</SelectItem>
-                <SelectItem value="inactive">Inactive</SelectItem>
+                <SelectItem value="active">{t("Active")}</SelectItem>
+                <SelectItem value="on-leave">{t("On Leave")}</SelectItem>
+                <SelectItem value="inactive">{t("Inactive")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-3">
-              <Label>Work schedule</Label>
+              <Label>{t("Work schedule")}</Label>
               {formData.schedule ? (
                 <Button
                   type="button"
@@ -472,7 +486,7 @@ export function EmployeesSupabase() {
                   onClick={() => setFormData({ ...formData, schedule: null })}
                   disabled={submitting}
                 >
-                  Use shop hours
+                  {t("Use shop hours")}
                 </Button>
               ) : (
                 <Button
@@ -482,7 +496,7 @@ export function EmployeesSupabase() {
                   onClick={() => setFormData({ ...formData, schedule: defaultSchedule() })}
                   disabled={submitting}
                 >
-                  Set custom hours
+                  {t("Set custom hours")}
                 </Button>
               )}
             </div>
@@ -501,11 +515,11 @@ export function EmployeesSupabase() {
                       className="grid grid-cols-[44px_1fr_1fr_auto] items-center gap-2"
                     >
                       <span className="text-xs font-medium text-muted-foreground">
-                        {day.label}
+                        {t(day.label)}
                       </span>
                       <Input
                         type="time"
-                        aria-label={`${day.label} start`}
+                        aria-label={t("{day} start", { day: t(day.label) })}
                         value={entry.start}
                         onChange={(e) =>
                           updateScheduleDay(day.value, { start: e.target.value })
@@ -515,7 +529,7 @@ export function EmployeesSupabase() {
                       />
                       <Input
                         type="time"
-                        aria-label={`${day.label} end`}
+                        aria-label={t("{day} end", { day: t(day.label) })}
                         value={entry.end}
                         onChange={(e) =>
                           updateScheduleDay(day.value, { end: e.target.value })
@@ -535,7 +549,7 @@ export function EmployeesSupabase() {
                             : "border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400"
                         }`}
                       >
-                        {entry.available ? "On" : "Off"}
+                        {entry.available ? t("On") : t("Off")}
                       </button>
                     </div>
                   );
@@ -543,32 +557,32 @@ export function EmployeesSupabase() {
               </div>
             ) : (
               <p className="text-xs text-muted-foreground">
-                This employee follows the shop opening hours from Settings.
+                {t("This employee follows the shop opening hours from Settings.")}
               </p>
             )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="baseSalary">Base Salary (monthly)</Label>
+              <Label htmlFor="baseSalary">{t("Base Salary (monthly)")}</Label>
               <Input id="baseSalary" type="number" min="0" step="0.01" value={formData.baseSalary ?? 0} onChange={(e) => setFormData({ ...formData, baseSalary: parseFloat(e.target.value) || 0 })} disabled={submitting} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="commissionRateServices">Service Commission %</Label>
+              <Label htmlFor="commissionRateServices">{t("Service Commission %")}</Label>
               <Input id="commissionRateServices" type="number" min="0" max="100" step="0.01" value={formData.commissionRateServices ?? 0} onChange={(e) => setFormData({ ...formData, commissionRateServices: parseFloat(e.target.value) || 0 })} disabled={submitting} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="commissionRateProducts">Product Commission %</Label>
+              <Label htmlFor="commissionRateProducts">{t("Product Commission %")}</Label>
               <Input id="commissionRateProducts" type="number" min="0" max="100" step="0.01" value={formData.commissionRateProducts ?? 0} onChange={(e) => setFormData({ ...formData, commissionRateProducts: parseFloat(e.target.value) || 0 })} disabled={submitting} />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label>Assign Services</Label>
+            <Label>{t("Assign Services")}</Label>
             <div className="flex flex-wrap gap-2 p-3 border rounded-lg min-h-[60px]">
               {services.length === 0 ? (
                 <span className="text-sm text-muted-foreground">
-                  No services available
+                  {t("No services available")}
                 </span>
               ) : (
                 services.map((svc) => (
@@ -590,7 +604,7 @@ export function EmployeesSupabase() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="specialties">Specialties (comma-separated)</Label>
+            <Label htmlFor="specialties">{t("Specialties (comma-separated)")}</Label>
             <Input
               id="specialties"
               value={formData.specialties?.join(", ") || ""}
@@ -600,7 +614,7 @@ export function EmployeesSupabase() {
                   specialties: e.target.value.split(",").map((s) => s.trim()).filter(Boolean),
                 })
               }
-              placeholder="e.g., Hair Coloring, Styling"
+              placeholder={t("e.g., Hair Coloring, Styling")}
               disabled={submitting}
             />
           </div>

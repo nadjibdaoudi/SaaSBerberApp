@@ -11,8 +11,21 @@ import { clientsService, Client } from "../services/supabase/clients.service";
 import { appointmentsService, Appointment } from "../services/supabase/appointments.service";
 import { useToast } from "../hooks/useToast";
 import { ToastContainer } from "./ToastContainer";
+import { useI18n } from "../i18n";
 
 export function ClientsSupabase() {
+  const { t } = useI18n();
+  const clientStatusLabel: Record<string, string> = {
+    vip: "VIP",
+    active: "Active",
+    inactive: "Inactive",
+  };
+  const appointmentStatusLabel: Record<string, string> = {
+    pending: "Pending",
+    confirmed: "Confirmed",
+    completed: "Completed",
+    cancelled: "Cancelled",
+  };
   const [clients, setClients] = useState<Client[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
@@ -52,7 +65,7 @@ export function ClientsSupabase() {
   const columns: Column<Client>[] = [
     {
       key: "name",
-      label: "Client",
+      label: t("Client"),
       sortable: true,
       render: (client) => (
         <div className="flex items-center gap-3">
@@ -71,7 +84,7 @@ export function ClientsSupabase() {
     },
     {
       key: "phone",
-      label: "Contact",
+      label: t("Contact"),
       render: (client) => (
         <div className="flex items-center gap-1 text-sm">
           <Phone className="w-4 h-4 text-muted-foreground" />
@@ -81,7 +94,7 @@ export function ClientsSupabase() {
     },
     {
       key: "appointmentsCount",
-      label: "Appointments",
+      label: t("Appointments"),
       sortable: true,
       render: (client) => (
         <div className="flex items-center gap-1">
@@ -92,7 +105,7 @@ export function ClientsSupabase() {
     },
     {
       key: "totalSpent",
-      label: "Total Spent",
+      label: t("Total Spent"),
       sortable: true,
       render: (client) => (
         <div className="flex items-center gap-1">
@@ -103,19 +116,19 @@ export function ClientsSupabase() {
     },
     {
       key: "lastVisit",
-      label: "Last Visit",
+      label: t("Last Visit"),
       sortable: true,
       render: (client) => (
         <span className="text-sm">
           {client.lastVisit
             ? new Date(client.lastVisit).toLocaleDateString()
-            : "Never"}
+            : t("Never")}
         </span>
       ),
     },
     {
       key: "status",
-      label: "Status",
+      label: t("Status"),
       render: (client) => {
         const statusConfig = {
           vip: "bg-purple-500/10 text-purple-600 border-purple-500/20",
@@ -124,14 +137,14 @@ export function ClientsSupabase() {
         };
         return (
           <Badge variant="outline" className={statusConfig[client.status]}>
-            {client.status.toUpperCase()}
+            {t(clientStatusLabel[client.status] || client.status).toUpperCase()}
           </Badge>
         );
       },
     },
     {
       key: "actions",
-      label: "Actions",
+      label: t("Actions"),
       render: (client) => (
         <div className="flex items-center gap-2">
           <Button
@@ -166,14 +179,14 @@ export function ClientsSupabase() {
   };
 
   const handleDelete = async (client: Client) => {
-    if (!confirm(`Are you sure you want to delete "${client.name}"?`)) return;
+    if (!confirm(t('Are you sure you want to delete "{name}"?', { name: client.name }))) return;
 
     try {
       await clientsService.deleteClient(client.id!);
-      showToast("Client deleted successfully", "success");
+      showToast(t("Client deleted successfully"), "success");
     } catch (error) {
       console.error("Error deleting client:", error);
-      showToast("Failed to delete client", "error");
+      showToast(t("Failed to delete client"), "error");
     }
   };
 
@@ -184,7 +197,7 @@ export function ClientsSupabase() {
     try {
       if (editingClient) {
         await clientsService.updateClient(editingClient.id!, formData);
-        showToast("Client updated successfully", "success");
+        showToast(t("Client updated successfully"), "success");
       } else {
         await clientsService.addClient({
           name: formData.name || "",
@@ -197,7 +210,7 @@ export function ClientsSupabase() {
           joinDate: new Date(),
           notes: formData.notes,
         });
-        showToast("Client created successfully", "success");
+        showToast(t("Client created successfully"), "success");
       }
       setIsModalOpen(false);
       setEditingClient(null);
@@ -207,8 +220,8 @@ export function ClientsSupabase() {
       const message = String((error as { message?: string })?.message || "");
       showToast(
         message.includes("clients_shop_phone_digits_key")
-          ? "A client with this phone number already exists"
-          : "Failed to save client",
+          ? t("A client with this phone number already exists")
+          : t("Failed to save client"),
         "error"
       );
     } finally {
@@ -251,11 +264,11 @@ export function ClientsSupabase() {
             onClick={() => setSelectedClient(null)}
           >
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Clients
+            {t("Back to Clients")}
           </Button>
           <div>
             <h1 className="text-3xl font-bold text-foreground">{selectedClient.name}</h1>
-            <p className="text-muted-foreground mt-1">Client Details & History</p>
+            <p className="text-muted-foreground mt-1">{t("Client Details & History")}</p>
           </div>
         </div>
 
@@ -263,29 +276,29 @@ export function ClientsSupabase() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <Card>
             <CardContent className="p-4">
-              <p className="text-sm text-muted-foreground">Total Spent</p>
+              <p className="text-sm text-muted-foreground">{t("Total Spent")}</p>
               <p className="text-2xl font-bold">${(selectedClient.totalSpent || 0).toFixed(2)}</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-4">
-              <p className="text-sm text-muted-foreground">Appointments</p>
+              <p className="text-sm text-muted-foreground">{t("Appointments")}</p>
               <p className="text-2xl font-bold">{selectedClient.appointmentsCount || 0}</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-4">
-              <p className="text-sm text-muted-foreground">Status</p>
-              <Badge variant="outline" className="mt-2">{selectedClient.status.toUpperCase()}</Badge>
+              <p className="text-sm text-muted-foreground">{t("Status")}</p>
+              <Badge variant="outline" className="mt-2">{t(clientStatusLabel[selectedClient.status] || selectedClient.status).toUpperCase()}</Badge>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-4">
-              <p className="text-sm text-muted-foreground">Last Visit</p>
+              <p className="text-sm text-muted-foreground">{t("Last Visit")}</p>
               <p className="text-sm font-medium mt-2">
                 {selectedClient.lastVisit
                   ? new Date(selectedClient.lastVisit).toLocaleDateString()
-                  : "Never"}
+                  : t("Never")}
               </p>
             </CardContent>
           </Card>
@@ -294,19 +307,19 @@ export function ClientsSupabase() {
         {/* Contact Information */}
         <Card>
           <CardContent className="p-6">
-            <h3 className="font-semibold mb-4">Contact Information</h3>
+            <h3 className="font-semibold mb-4">{t("Contact Information")}</h3>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <p className="text-sm text-muted-foreground">Email</p>
+                <p className="text-sm text-muted-foreground">{t("Email")}</p>
                 <p className="font-medium">{selectedClient.email}</p>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Phone</p>
+                <p className="text-sm text-muted-foreground">{t("Phone")}</p>
                 <p className="font-medium">{selectedClient.phone}</p>
               </div>
               {selectedClient.address && (
                 <div className="col-span-2">
-                  <p className="text-sm text-muted-foreground">Address</p>
+                  <p className="text-sm text-muted-foreground">{t("Address")}</p>
                   <p className="font-medium">{selectedClient.address}</p>
                 </div>
               )}
@@ -317,9 +330,9 @@ export function ClientsSupabase() {
         {/* Appointment History */}
         <Card>
           <CardContent className="p-6">
-            <h3 className="font-semibold mb-4">Appointment History</h3>
+            <h3 className="font-semibold mb-4">{t("Appointment History")}</h3>
             {clientAppointments.length === 0 ? (
-              <p className="text-muted-foreground text-center py-8">No appointments yet</p>
+              <p className="text-muted-foreground text-center py-8">{t("No appointments yet")}</p>
             ) : (
               <div className="space-y-3">
                 {clientAppointments.map((apt) => (
@@ -328,15 +341,18 @@ export function ClientsSupabase() {
                     className="flex items-center justify-between p-3 border rounded-lg"
                   >
                     <div>
-                      <p className="font-medium">{apt.serviceName || "Service"}</p>
+                      <p className="font-medium">{apt.serviceName || t("Service")}</p>
                       <p className="text-sm text-muted-foreground">
-                        {apt.date ? new Date(apt.date).toLocaleDateString() : ""} at {apt.time}
+                        {t("{date} at {time}", {
+                          date: apt.date ? new Date(apt.date).toLocaleDateString() : "",
+                          time: apt.time,
+                        })}
                       </p>
                     </div>
                     <div className="text-right">
                       <p className="font-medium">${apt.price.toFixed(2)}</p>
                       <Badge variant="outline" className="text-xs">
-                        {apt.status}
+                        {t(appointmentStatusLabel[apt.status] || apt.status)}
                       </Badge>
                     </div>
                   </div>
@@ -355,9 +371,9 @@ export function ClientsSupabase() {
       <ToastContainer toasts={toasts} onRemove={removeToast} />
 
       <div>
-        <h1 className="text-3xl font-bold text-foreground">Clients</h1>
+        <h1 className="text-3xl font-bold text-foreground">{t("Clients")}</h1>
         <p className="text-muted-foreground mt-1">
-          Manage your customer database and track their activity
+          {t("Manage your customer database and track their activity")}
         </p>
       </div>
 
@@ -367,7 +383,7 @@ export function ClientsSupabase() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Total Clients</p>
+                <p className="text-sm text-muted-foreground">{t("Total Clients")}</p>
                 <p className="text-2xl font-bold">{stats.total}</p>
               </div>
               <User className="w-8 h-8 text-primary opacity-20" />
@@ -378,7 +394,7 @@ export function ClientsSupabase() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Active</p>
+                <p className="text-sm text-muted-foreground">{t("Active")}</p>
                 <p className="text-2xl font-bold">{stats.active}</p>
               </div>
               <div className="w-8 h-8 rounded-full bg-green-500/20" />
@@ -389,7 +405,7 @@ export function ClientsSupabase() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">VIP Clients</p>
+                <p className="text-sm text-muted-foreground">{t("VIP Clients")}</p>
                 <p className="text-2xl font-bold">{stats.vip}</p>
               </div>
               <div className="w-8 h-8 rounded-full bg-purple-500/20" />
@@ -400,7 +416,7 @@ export function ClientsSupabase() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Total Revenue</p>
+                <p className="text-sm text-muted-foreground">{t("Total Revenue")}</p>
                 <p className="text-2xl font-bold">${stats.totalRevenue.toFixed(0)}</p>
               </div>
               <DollarSign className="w-8 h-8 text-primary opacity-20" />
@@ -412,12 +428,12 @@ export function ClientsSupabase() {
       <DataTable
         data={clients}
         columns={columns}
-        searchPlaceholder="Search clients..."
+        searchPlaceholder={t("Search clients...")}
         onRowClick={(client) => setSelectedClient(client)}
         actions={
           <Button onClick={openAddModal}>
             <Plus className="w-4 h-4 mr-2" />
-            Add Client
+            {t("Add Client")}
           </Button>
         }
       />
@@ -425,8 +441,8 @@ export function ClientsSupabase() {
       <Modal
         isOpen={isModalOpen}
         onClose={() => !submitting && setIsModalOpen(false)}
-        title={editingClient ? "Edit Client" : "Add New Client"}
-        description="Update client information"
+        title={editingClient ? t("Edit Client") : t("Add New Client")}
+        description={t("Update client information")}
         footer={
           <>
             <Button
@@ -434,18 +450,18 @@ export function ClientsSupabase() {
               onClick={() => setIsModalOpen(false)}
               disabled={submitting}
             >
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button onClick={handleSubmit} disabled={submitting}>
               {submitting ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Saving...
+                  {t("Saving...")}
                 </>
               ) : editingClient ? (
-                "Update Client"
+                t("Update Client")
               ) : (
-                "Create Client"
+                t("Create Client")
               )}
             </Button>
           </>
@@ -453,7 +469,7 @@ export function ClientsSupabase() {
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="name">Full Name *</Label>
+            <Label htmlFor="name">{t("Full Name *")}</Label>
             <Input
               id="name"
               value={formData.name || ""}
@@ -465,7 +481,7 @@ export function ClientsSupabase() {
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="email">Email *</Label>
+              <Label htmlFor="email">{t("Email *")}</Label>
               <Input
                 id="email"
                 type="email"
@@ -476,7 +492,7 @@ export function ClientsSupabase() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="phone">Phone *</Label>
+              <Label htmlFor="phone">{t("Phone *")}</Label>
               <Input
                 id="phone"
                 type="tel"
@@ -489,7 +505,7 @@ export function ClientsSupabase() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="address">Address (Optional)</Label>
+            <Label htmlFor="address">{t("Address (Optional)")}</Label>
             <Input
               id="address"
               value={formData.address || ""}
@@ -499,7 +515,7 @@ export function ClientsSupabase() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="status">Status</Label>
+            <Label htmlFor="status">{t("Status")}</Label>
             <select
               id="status"
               value={formData.status || "active"}
@@ -509,9 +525,9 @@ export function ClientsSupabase() {
               className="w-full px-3 py-2 border rounded-md"
               disabled={submitting}
             >
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-              <option value="vip">VIP</option>
+              <option value="active">{t("Active")}</option>
+              <option value="inactive">{t("Inactive")}</option>
+              <option value="vip">{t("VIP")}</option>
             </select>
           </div>
         </form>

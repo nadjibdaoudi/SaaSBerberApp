@@ -16,6 +16,7 @@ import { clientsService, Client } from "../../services/supabase/clients.service"
 import { employeesService, Employee } from "../../services/supabase/employees.service";
 import { salesService, Sale } from "../../services/supabase/sales.service";
 import { useShopContext } from "../../contexts/ShopContext";
+import { useI18n } from "../../i18n";
 
 type CartItemType = "product" | "service";
 
@@ -30,6 +31,7 @@ interface CartItem {
 }
 
 export function POS() {
+  const { t } = useI18n();
   const { shop } = useShopContext();
   const [products, setProducts] = useState<Product[]>([]);
   const [services, setServices] = useState<Service[]>([]);
@@ -110,7 +112,7 @@ export function POS() {
     const stock = type === "product" ? (item as Product).stock : undefined;
 
     if (stock !== undefined && (existing?.quantity ?? 0) + 1 > stock) {
-      setNotice(`Only ${stock} left in stock for ${item.name}.`);
+      setNotice(t("Only {count} left in stock for {name}.", { count: stock, name: item.name }));
       return;
     }
 
@@ -152,7 +154,7 @@ export function POS() {
           if (!(item.id === id && item.type === type && (item.employeeId || "") === (employeeId || ""))) return item;
           const next = Math.max(0, item.quantity + delta);
           if (delta > 0 && item.stock !== undefined && next > item.stock) {
-            setNotice(`Only ${item.stock} left in stock for ${item.name}.`);
+            setNotice(t("Only {count} left in stock for {name}.", { count: item.stock, name: item.name }));
             return item;
           }
           return { ...item, quantity: next };
@@ -194,7 +196,7 @@ export function POS() {
       setPaymentStatus("paid");
     } catch (error: any) {
       console.error("Checkout failed:", error);
-      setNotice(error.message || "Could not record the sale.");
+      setNotice(error.message || t("Could not record the sale."));
     } finally {
       setCheckingOut(false);
     }
@@ -208,13 +210,13 @@ export function POS() {
       <div className="flex-1 flex flex-col gap-4 min-w-[500px]">
         <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-3xl font-bold text-foreground">Point of Sale</h1>
-            <p className="text-muted-foreground mt-1">Select items to add to cart</p>
+            <h1 className="text-3xl font-bold text-foreground">{t("Point of Sale")}</h1>
+            <p className="text-muted-foreground mt-1">{t("Select items to add to cart")}</p>
           </div>
           <div className="relative w-72">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
-              placeholder="Search services or products..."
+              placeholder={t("Search services or products...")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-9"
@@ -234,14 +236,14 @@ export function POS() {
             className="w-32"
             onClick={() => setActiveTab("services")}
           >
-            Services
+            {t("Services")}
           </Button>
           <Button
             variant={activeTab === "products" ? "default" : "ghost"}
             className="w-32"
             onClick={() => setActiveTab("products")}
           >
-            Products
+            {t("Products")}
           </Button>
         </div>
 
@@ -265,7 +267,7 @@ export function POS() {
                   <CardContent className="p-4 pt-0">
                     <div className="flex justify-between items-center mt-2">
                       <span className="font-semibold text-lg">{formatMoney(service.price)}</span>
-                      <span className="text-sm text-muted-foreground">{service.duration}m</span>
+                      <span className="text-sm text-muted-foreground">{t("{duration}m", { duration: service.duration })}</span>
                     </div>
                   </CardContent>
                 </Card>
@@ -298,7 +300,7 @@ export function POS() {
                           </span>
                         ) : null}
                       </div>
-                      <span className="text-sm text-muted-foreground">{product.stock} in stock</span>
+                      <span className="text-sm text-muted-foreground">{t("{count} in stock", { count: product.stock })}</span>
                     </div>
                   </CardContent>
                 </Card>
@@ -307,7 +309,7 @@ export function POS() {
             {((activeTab === "services" && filteredServices.length === 0) ||
               (activeTab === "products" && filteredProducts.length === 0)) && (
               <div className="col-span-full py-12 text-center text-muted-foreground">
-                No items found matching your search.
+                {t("No items found matching your search.")}
               </div>
             )}
           </div>
@@ -319,19 +321,19 @@ export function POS() {
         <CardHeader className="pb-4 bg-muted/30">
           <div className="flex items-center gap-2 mb-4">
             <ShoppingCart className="w-5 h-5 text-primary" />
-            <CardTitle>Current Sale</CardTitle>
+            <CardTitle>{t("Current Sale")}</CardTitle>
           </div>
 
           <div className="space-y-2">
             <Label className="text-xs text-muted-foreground uppercase tracking-wider">
-              Select Client (Optional)
+              {t("Select Client (Optional)")}
             </Label>
             <Select value={selectedClient} onValueChange={setSelectedClient}>
               <SelectTrigger className="bg-background">
-                <SelectValue placeholder="Walk-in Customer" />
+                <SelectValue placeholder={t("Walk-in Customer")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="walk-in">Walk-in Customer</SelectItem>
+                <SelectItem value="walk-in">{t("Walk-in Customer")}</SelectItem>
                 {clients.map((c) => (
                   <SelectItem key={c.id} value={c.id!}>
                     {c.name}
@@ -342,14 +344,14 @@ export function POS() {
           </div>
           <div className="space-y-2 mt-3">
             <Label className="text-xs text-muted-foreground uppercase tracking-wider">
-              Barber (for commission)
+              {t("Barber (for commission)")}
             </Label>
             <Select value={selectedEmployee} onValueChange={setSelectedEmployee}>
               <SelectTrigger className="bg-background">
-                <SelectValue placeholder="No barber / unassigned" />
+                <SelectValue placeholder={t("No barber / unassigned")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">No barber / unassigned</SelectItem>
+                <SelectItem value="none">{t("No barber / unassigned")}</SelectItem>
                 {employees.map((e) => (
                   <SelectItem key={e.id} value={e.id!}>
                     {e.name}
@@ -366,7 +368,7 @@ export function POS() {
           {cart.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-muted-foreground space-y-3 mt-20">
               <ShoppingCart className="w-12 h-12 opacity-20" />
-              <p>Your cart is empty</p>
+              <p>{t("Your cart is empty")}</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -377,7 +379,7 @@ export function POS() {
                 >
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-sm truncate">{item.name}</p>
-                    <p className="text-muted-foreground text-xs capitalize">{item.type}{item.employeeId ? ` • ${employees.find(e=>e.id===item.employeeId)?.name || 'Barber'}` : ''}</p>
+                    <p className="text-muted-foreground text-xs capitalize">{item.type === "product" ? t("Product") : t("Service")}{item.employeeId ? ` • ${employees.find(e=>e.id===item.employeeId)?.name || t("Barber")}` : ''}</p>
                     <div className="mt-2 flex items-center gap-2">
                       <Button
                         variant="outline"
@@ -418,16 +420,16 @@ export function POS() {
         <div className="bg-muted/30 p-4 space-y-4">
           <div className="space-y-2 text-sm">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Subtotal</span>
+              <span className="text-muted-foreground">{t("Subtotal")}</span>
               <span>{formatMoney(subtotal)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">VAT ({taxRatePercent}%)</span>
+              <span className="text-muted-foreground">{t("VAT ({rate}%)", { rate: taxRatePercent })}</span>
               <span>{formatMoney(tax)}</span>
             </div>
             <Separator className="my-2" />
             <div className="flex justify-between text-lg font-bold">
-              <span>Total</span>
+              <span>{t("Total")}</span>
               <span>{formatMoney(total)}</span>
             </div>
           </div>
@@ -445,7 +447,7 @@ export function POS() {
               onClick={() => setPaymentMethod("cash")}
             >
               <Banknote className="w-4 h-4 mr-2" />
-              Cash
+              {t("Cash")}
             </Button>
             <Button
               variant={paymentMethod === "card" ? "default" : "outline"}
@@ -453,12 +455,12 @@ export function POS() {
               onClick={() => setPaymentMethod("card")}
             >
               <CreditCard className="w-4 h-4 mr-2" />
-              Card
+              {t("Card")}
             </Button>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Button variant={paymentStatus === "paid" ? "default" : "outline"} className="w-full" onClick={() => setPaymentStatus("paid")}>Paid</Button>
-            <Button variant={paymentStatus === "unpaid" ? "default" : "outline"} className="w-full" onClick={() => setPaymentStatus("unpaid")}>Unpaid</Button>
+            <Button variant={paymentStatus === "paid" ? "default" : "outline"} className="w-full" onClick={() => setPaymentStatus("paid")}>{t("Paid")}</Button>
+            <Button variant={paymentStatus === "unpaid" ? "default" : "outline"} className="w-full" onClick={() => setPaymentStatus("unpaid")}>{t("Unpaid")}</Button>
           </div>
 
           <Button
@@ -467,7 +469,7 @@ export function POS() {
             disabled={cart.length === 0 || checkingOut}
             onClick={handleCheckout}
           >
-            {checkingOut ? "Recording..." : `Charge ${formatMoney(total)}`}
+            {checkingOut ? t("Recording...") : t("Charge {amount}", { amount: formatMoney(total) })}
           </Button>
         </div>
       </Card>
@@ -475,24 +477,24 @@ export function POS() {
       <Modal
         isOpen={!!receipt}
         onClose={() => setReceipt(null)}
-        title="Sale recorded"
-        description={receipt ? `Receipt ${receipt.id.slice(0, 8).toUpperCase()}` : undefined}
+        title={t("Sale recorded")}
+        description={receipt ? t("Receipt {id}", { id: receipt.id.slice(0, 8).toUpperCase() }) : undefined}
         footer={
           <Button onClick={() => setReceipt(null)}>
             <CheckCircle2 className="w-4 h-4 mr-2" />
-            New sale
+            {t("New sale")}
           </Button>
         }
       >
         {receipt && (
           <div className="space-y-4">
             <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Client</span>
-              <span className="font-medium">{receiptClient?.name || "Walk-in Customer"}</span>
+              <span className="text-muted-foreground">{t("Client")}</span>
+              <span className="font-medium">{receiptClient?.name || t("Walk-in Customer")}</span>
             </div>
             <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Payment</span>
-              <span className="font-medium capitalize">{receipt.paymentMethod}</span>
+              <span className="text-muted-foreground">{t("Payment")}</span>
+              <span className="font-medium capitalize">{receipt.paymentMethod === "cash" ? t("Cash") : t("Card")}</span>
             </div>
             <Separator />
             <div className="space-y-3">
@@ -511,15 +513,15 @@ export function POS() {
             <Separator />
             <div className="space-y-1 text-sm">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Subtotal</span>
+                <span className="text-muted-foreground">{t("Subtotal")}</span>
                 <span>{formatMoney(receipt.subtotal)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">VAT</span>
+                <span className="text-muted-foreground">{t("VAT")}</span>
                 <span>{formatMoney(receipt.tax)}</span>
               </div>
               <div className="flex justify-between text-lg font-bold pt-2">
-                <span>Total</span>
+                <span>{t("Total")}</span>
                 <span>{formatMoney(receipt.total)}</span>
               </div>
             </div>

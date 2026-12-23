@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "./card";
 import { Input } from "./input";
 import { Button } from "./button";
 import { Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { useI18n } from "../../../i18n";
 
 export interface Column<T> {
   key: string;
@@ -27,11 +28,12 @@ export function DataTable<T extends Record<string, any>>({
   data,
   columns,
   searchable = true,
-  searchPlaceholder = "Search...",
+  searchPlaceholder,
   onRowClick,
   actions,
   itemsPerPage = 10,
 }: DataTableProps<T>) {
+  const { t } = useI18n();
   const [searchTerm, setSearchTerm] = React.useState("");
   const [currentPage, setCurrentPage] = React.useState(1);
   const [sortConfig, setSortConfig] = React.useState<{
@@ -86,7 +88,7 @@ export function DataTable<T extends Record<string, any>>({
                 <div className="relative mt-2 max-w-sm">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                   <Input
-                    placeholder={searchPlaceholder}
+                    placeholder={searchPlaceholder || t("Search...")}
                     value={searchTerm}
                     onChange={(e) => {
                       setSearchTerm(e.target.value);
@@ -131,7 +133,7 @@ export function DataTable<T extends Record<string, any>>({
                     colSpan={columns.length}
                     className="px-6 py-12 text-center text-muted-foreground"
                   >
-                    No data found
+                    {t("No data found")}
                   </td>
                 </tr>
               ) : (
@@ -155,8 +157,11 @@ export function DataTable<T extends Record<string, any>>({
         {totalPages > 1 && (
           <div className="flex items-center justify-between px-6 py-4 border-t border-border">
             <div className="text-sm text-muted-foreground">
-              Showing {startIndex + 1} to {Math.min(startIndex + itemsPerPage, sortedData.length)} of{" "}
-              {sortedData.length} results
+              {t("Showing {from} to {to} of {total} results", {
+                from: startIndex + 1,
+                to: Math.min(startIndex + itemsPerPage, sortedData.length),
+                total: sortedData.length,
+              })}
             </div>
             <div className="flex items-center gap-2">
               <Button
@@ -168,7 +173,7 @@ export function DataTable<T extends Record<string, any>>({
                 <ChevronLeft className="w-4 h-4" />
               </Button>
               <span className="text-sm">
-                Page {currentPage} of {totalPages}
+                {t("Page {page} of {total}", { page: currentPage, total: totalPages })}
               </span>
               <Button
                 variant="outline"

@@ -29,6 +29,7 @@ import {
 } from "../../lib/pendingPlan";
 import { clearShopDraft, saveShopDraft } from "../../lib/onboardingDraft";
 import { shopsService } from "../../services/supabase/shops.service";
+import { useI18n } from "../../i18n";
 
 const SIGNUP_PLANS: { value: SignupPlan; label: string; price: string }[] = [
   { value: "trial", label: "Free Trial", price: "7 days" },
@@ -42,6 +43,7 @@ interface LoginProps {
 }
 
 export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
+  const { t } = useI18n();
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">(initialMode);
   const [loadingProvider, setLoadingProvider] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -72,7 +74,9 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
 
     if (!supabase) {
       console.error("Supabase client is not initialized.");
-      setErrorMsg("Authentication service is temporarily unavailable. Please check your connection.");
+      setErrorMsg(
+        t("Authentication service is temporarily unavailable. Please check your connection.")
+      );
       return;
     }
 
@@ -98,8 +102,13 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
       console.error(`Supabase OAuth error for ${providerName}:`, error);
       setErrorMsg(
         error?.message
-          ? `${providerName} sign-in failed: ${error.message}`
-          : `${providerName} sign-in failed. Please try again.`
+          ? t("{provider} sign-in failed: {message}", {
+              provider: providerName,
+              message: error.message,
+            })
+          : t("{provider} sign-in failed. Please try again.", {
+              provider: providerName,
+            })
       );
       setLoadingProvider(null);
     }
@@ -112,7 +121,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !trimmedEmail.includes("@")) {
-      setErrorMsg("Please enter a valid email address.");
+      setErrorMsg(t("Please enter a valid email address."));
       return;
     }
     if (mode === "forgot") {
@@ -123,10 +132,10 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
         });
         if (error) throw error;
         setEmailNotice(
-          "If this email is registered, a reset link is on its way. Check your inbox and spam folder."
+          t("If this email is registered, a reset link is on its way. Check your inbox and spam folder.")
         );
       } catch (error: any) {
-        setErrorMsg(error?.message || "Could not send the reset email.");
+        setErrorMsg(error?.message || t("Could not send the reset email."));
       } finally {
         setEmailBusy(false);
       }
@@ -134,7 +143,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
     }
 
     if (password.length < 6) {
-      setErrorMsg("The password must be at least 6 characters long.");
+      setErrorMsg(t("The password must be at least 6 characters long."));
       return;
     }
 
@@ -145,19 +154,19 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
         const ownerName = fullName.trim() || trimmedEmail.split("@")[0];
 
         if (ownerName.length < 2) {
-          setErrorMsg("Please enter your full name.");
+          setErrorMsg(t("Please enter your full name."));
           return;
         }
         if (shopName.trim().length < 2) {
-          setErrorMsg("Please enter your shop name.");
+          setErrorMsg(t("Please enter your shop name."));
           return;
         }
         if (shopPhone.replace(/\D/g, "").length < 6) {
-          setErrorMsg("Please enter a valid shop phone number.");
+          setErrorMsg(t("Please enter a valid shop phone number."));
           return;
         }
         if (shopCity.trim().length < 2) {
-          setErrorMsg("Please enter your city.");
+          setErrorMsg(t("Please enter your city."));
           return;
         }
 
@@ -221,7 +230,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
           } catch (shopError: any) {
             console.error("Automatic shop creation failed:", shopError);
             setEmailNotice(
-              "Your account is ready, but we could not create the shop automatically. Open the setup screen to retry."
+              t("Your account is ready, but we could not create the shop automatically. Open the setup screen to retry.")
             );
           }
           return;
@@ -230,7 +239,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
         // When "Confirm email" is enabled, the user must confirm before signing
         // in. The shop is created automatically after the confirmed sign-in.
         setEmailNotice(
-          "Account created. Check your inbox for a confirmation link. Your shop will be created automatically after you confirm and sign in."
+          t("Account created. Check your inbox for a confirmation link. Your shop will be created automatically after you confirm and sign in.")
         );
         setPassword("");
         setMode("signin");
@@ -245,13 +254,13 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
       }
     } catch (error: any) {
       console.error("Supabase email auth error:", error);
-      const message: string = error?.message || "Authentication failed.";
+      const message: string = error?.message || t("Authentication failed.");
       if (message.toLowerCase().includes("email not confirmed")) {
         setErrorMsg(
-          "Your email is not confirmed yet. Open the confirmation link we sent you, then sign in."
+          t("Your email is not confirmed yet. Open the confirmation link we sent you, then sign in.")
         );
       } else if (message.toLowerCase().includes("invalid login credentials")) {
-        setErrorMsg("Incorrect email or password.");
+        setErrorMsg(t("Incorrect email or password."));
       } else {
         setErrorMsg(message);
       }
@@ -262,24 +271,27 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
 
   const testimonials = [
     {
-      quote:
-        "Excellent experience. The platform makes managing my appointments and staff schedules much easier.",
+      quote: t(
+        "Excellent experience. The platform makes managing my appointments and staff schedules much easier."
+      ),
       author: "Karim Benali",
-      role: "Barbershop Owner",
+      role: t("Barbershop Owner"),
       rating: 5,
     },
     {
-      quote:
-        "Simple, fast and professional. Everything I need for daily operations is organized in one place.",
+      quote: t(
+        "Simple, fast and professional. Everything I need for daily operations is organized in one place."
+      ),
       author: "Samir Rahmani",
-      role: "Studio Founder & Master Barber",
+      role: t("Studio Founder & Master Barber"),
       rating: 5,
     },
     {
-      quote:
-        "The transition was seamless. It has significantly reduced no-shows and simplified our client management.",
+      quote: t(
+        "The transition was seamless. It has significantly reduced no-shows and simplified our client management."
+      ),
       author: "Yassine Meziani",
-      role: "Barber Salon Director",
+      role: t("Barber Salon Director"),
       rating: 5,
     },
   ];
@@ -304,7 +316,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
               Barber Hub
             </span>
             <span className="text-xs text-emerald-300/70 font-medium">
-              Management Platform
+              {t("Management Platform")}
             </span>
           </div>
         </div>
@@ -317,7 +329,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
             className="text-emerald-200/80 hover:text-white hover:bg-emerald-500/10 gap-1.5"
           >
             <HelpCircle className="w-4 h-4 text-emerald-400" />
-            <span>Contact Us</span>
+            <span>{t("Contact Us")}</span>
           </Button>
         </div>
       </header>
@@ -337,33 +349,33 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                     {mode === "signin" ? (
                       <>
                         <Lock className="w-3.5 h-3.5" />
-                        <span>Secure Sign In</span>
+                        <span>{t("Secure Sign In")}</span>
                       </>
                     ) : mode === "signup" ? (
                       <>
                         <UserPlus className="w-3.5 h-3.5" />
-                        <span>New Business Account</span>
+                        <span>{t("New Business Account")}</span>
                       </>
                     ) : (
                       <>
                         <Mail className="w-3.5 h-3.5" />
-                        <span>Password Recovery</span>
+                        <span>{t("Password Recovery")}</span>
                       </>
                     )}
                   </div>
                   <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
                     {mode === "signin"
-                      ? "Welcome to Barber Hub"
+                      ? t("Welcome to Barber Hub")
                       : mode === "signup"
-                        ? "Create Your Account"
-                        : "Reset your password"}
+                        ? t("Create Your Account")
+                        : t("Reset your password")}
                   </h1>
                   <p className="text-sm text-emerald-200/70">
                     {mode === "signin"
-                      ? "Sign in to manage your appointments, staff, and barbershop operations."
+                      ? t("Sign in to manage your appointments, staff, and barbershop operations.")
                       : mode === "signup"
-                        ? "Sign up with your preferred provider to set up your business profile."
-                        : "Enter the email linked to your account and we will send you a secure reset link."}
+                        ? t("Sign up with your preferred provider to set up your business profile.")
+                        : t("Enter the email linked to your account and we will send you a secure reset link.")}
                   </p>
                 </div>
 
@@ -409,7 +421,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                         />
                       </svg>
                     )}
-                    <span>Continue with Google</span>
+                    <span>{t("Continue with Google")}</span>
                   </Button>
 
                   {/* Facebook */}
@@ -430,7 +442,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                         />
                       </svg>
                     )}
-                    <span>Continue with Facebook</span>
+                    <span>{t("Continue with Facebook")}</span>
                   </Button>
                 </div>
                 )}
@@ -443,7 +455,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                   </div>
                   <div className="relative flex justify-center">
                     <span className="bg-slate-900 px-3 text-[11px] uppercase tracking-wider text-emerald-200/50">
-                      or use email
+                      {t("or use email")}
                     </span>
                   </div>
                 </div>
@@ -453,13 +465,13 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                   {mode === "signup" && (
                     <div className="space-y-1.5">
                       <Label htmlFor="full-name" className="text-xs font-semibold text-emerald-100">
-                        Full name
+                        {t("Full name")}
                       </Label>
                       <Input
                         id="full-name"
                         type="text"
                         autoComplete="name"
-                        placeholder="e.g. Karim Benali"
+                        placeholder={t("e.g. Karim Benali")}
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         className="bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
@@ -471,22 +483,22 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                     <div className="space-y-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3">
                       <div className="flex items-center gap-2 text-xs font-semibold text-emerald-100">
                         <Store className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>Business details</span>
+                        <span>{t("Business details")}</span>
                         <span className="ml-auto text-[10px] font-normal text-emerald-200/50">
-                          Your shop is created automatically
+                          {t("Your shop is created automatically")}
                         </span>
                       </div>
 
                       <div className="space-y-1.5">
                         <Label htmlFor="shop-name" className="text-xs font-semibold text-emerald-100">
-                          Shop name
+                          {t("Shop name")}
                         </Label>
                         <div className="relative">
                           <Store className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-400/60" />
                           <Input
                             id="shop-name"
                             type="text"
-                            placeholder="e.g. Royal Fade Studio"
+                            placeholder={t("e.g. Royal Fade Studio")}
                             value={shopName}
                             onChange={(e) => setShopName(e.target.value)}
                             className="pl-9 bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
@@ -498,7 +510,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="space-y-1.5">
                           <Label htmlFor="shop-phone" className="text-xs font-semibold text-emerald-100">
-                            Shop phone
+                            {t("Shop phone")}
                           </Label>
                           <div className="relative">
                             <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-400/60" />
@@ -516,14 +528,14 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
 
                         <div className="space-y-1.5">
                           <Label htmlFor="shop-city" className="text-xs font-semibold text-emerald-100">
-                            City
+                            {t("City")}
                           </Label>
                           <div className="relative">
                             <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-400/60" />
                             <Input
                               id="shop-city"
                               type="text"
-                              placeholder="e.g. Algiers"
+                              placeholder={t("e.g. Algiers")}
                               value={shopCity}
                               onChange={(e) => setShopCity(e.target.value)}
                               className="pl-9 bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
@@ -536,7 +548,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="space-y-1.5">
                           <Label htmlFor="shop-currency" className="text-xs font-semibold text-emerald-100">
-                            Currency
+                            {t("Currency")}
                           </Label>
                           <select
                             id="shop-currency"
@@ -544,23 +556,23 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                             onChange={(e) => setShopCurrency(e.target.value)}
                             className="w-full h-10 px-3 bg-slate-800/70 border border-emerald-500/25 focus:border-emerald-400 text-white rounded-xl text-sm focus:outline-none transition-colors"
                           >
-                            <option value="DZD" className="bg-slate-900 text-white">DZD — Algerian dinar</option>
-                            <option value="EUR" className="bg-slate-900 text-white">EUR — Euro</option>
-                            <option value="USD" className="bg-slate-900 text-white">USD — US dollar</option>
+                            <option value="DZD" className="bg-slate-900 text-white">{t("DZD — Algerian dinar")}</option>
+                            <option value="EUR" className="bg-slate-900 text-white">{t("EUR — Euro")}</option>
+                            <option value="USD" className="bg-slate-900 text-white">{t("USD — US dollar")}</option>
                           </select>
                         </div>
 
                         <div className="space-y-1.5">
                           <Label htmlFor="shop-address" className="text-xs font-semibold text-emerald-100 flex items-center justify-between">
-                            <span>Address</span>
-                            <span className="text-[10px] font-normal text-emerald-200/50">Optional</span>
+                            <span>{t("Address")}</span>
+                            <span className="text-[10px] font-normal text-emerald-200/50">{t("Optional")}</span>
                           </Label>
                           <div className="relative">
                             <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-400/60" />
                             <Input
                               id="shop-address"
                               type="text"
-                              placeholder="e.g. 12 Boulevard Didouche Mourad"
+                              placeholder={t("e.g. 12 Boulevard Didouche Mourad")}
                               value={shopAddress}
                               onChange={(e) => setShopAddress(e.target.value)}
                               className="pl-9 bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
@@ -574,9 +586,9 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                   {mode === "signup" && (
                     <div className="space-y-1.5">
                       <Label className="text-xs font-semibold text-emerald-100">
-                        Choose your plan
+                        {t("Choose your plan")}
                       </Label>
-                      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Subscription plan">
+                      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t("Subscription plan")}>
                         {SIGNUP_PLANS.map((plan) => {
                           const selected = signupPlan === plan.value;
                           return (
@@ -592,9 +604,9 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                                   : "border-emerald-500/20 bg-slate-800/50 text-emerald-100/80 hover:border-emerald-500/40"
                               }`}
                             >
-                              <span className="block text-[11px] font-semibold">{plan.label}</span>
+                              <span className="block text-[11px] font-semibold">{t(plan.label)}</span>
                               <span className="block text-[10px] text-emerald-200/60 mt-0.5">
-                                {plan.price}
+                                {t(plan.price)}
                               </span>
                             </button>
                           );
@@ -602,15 +614,15 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                       </div>
                       <p className="text-[10px] text-emerald-200/50">
                         {signupPlan === "trial"
-                          ? "Includes full access for 7 days, no card required."
-                          : "We activate paid plans after confirming the payment with you."}
+                          ? t("Includes full access for 7 days, no card required.")
+                          : t("We activate paid plans after confirming the payment with you.")}
                       </p>
                     </div>
                   )}
 
                   <div className="space-y-1.5">
                     <Label htmlFor="email" className="text-xs font-semibold text-emerald-100">
-                      Email
+                      {t("Email")}
                     </Label>
                     <Input
                       id="email"
@@ -628,7 +640,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
                         <Label htmlFor="password" className="text-xs font-semibold text-emerald-100">
-                          Password
+                          {t("Password")}
                         </Label>
                         {mode === "signin" && (
                           <button
@@ -640,7 +652,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                             }}
                             className="text-[11px] text-emerald-400 hover:text-emerald-300 underline underline-offset-2 transition-colors"
                           >
-                            Forgot password?
+                            {t("Forgot password?")}
                           </button>
                         )}
                       </div>
@@ -648,7 +660,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                         id="password"
                         type="password"
                         autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                        placeholder="At least 6 characters"
+                        placeholder={t("At least 6 characters")}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         className="bg-slate-800/70 border-emerald-500/25 focus:border-emerald-400 text-white placeholder:text-slate-500 rounded-xl"
@@ -666,11 +678,11 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                     {emailBusy ? (
                       <Loader2 className="w-5 h-5 animate-spin" />
                     ) : mode === "forgot" ? (
-                      "Send reset link"
+                      t("Send reset link")
                     ) : mode === "signin" ? (
-                      "Sign in with email"
+                      t("Sign in with email")
                     ) : (
-                      "Create account"
+                      t("Create account")
                     )}
                   </Button>
                 </form>
@@ -685,7 +697,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                 <div className="pt-2 text-center text-xs text-emerald-200/70 border-t border-emerald-500/15">
                   {mode === "signin" ? (
                     <p>
-                      Don't have an account?{" "}
+                      {t("Don't have an account?")}{" "}
                       <button
                         type="button"
                         onClick={() => {
@@ -695,12 +707,12 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                         }}
                         className="text-emerald-400 hover:text-emerald-300 font-semibold underline underline-offset-2 transition-colors ml-1"
                       >
-                        Create Account
+                        {t("Create Account")}
                       </button>
                     </p>
                   ) : mode === "signup" ? (
                     <p>
-                      Already have an account?{" "}
+                      {t("Already have an account?")}{" "}
                       <button
                         type="button"
                         onClick={() => {
@@ -710,12 +722,12 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                         }}
                         className="text-emerald-400 hover:text-emerald-300 font-semibold underline underline-offset-2 transition-colors ml-1"
                       >
-                        Sign In
+                        {t("Sign In")}
                       </button>
                     </p>
                   ) : (
                     <p>
-                      Remembered your password?{" "}
+                      {t("Remembered your password?")}{" "}
                       <button
                         type="button"
                         onClick={() => {
@@ -726,7 +738,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                         }}
                         className="text-emerald-400 hover:text-emerald-300 font-semibold underline underline-offset-2 transition-colors ml-1"
                       >
-                        Back to Sign In
+                        {t("Back to Sign In")}
                       </button>
                     </p>
                   )}
@@ -736,32 +748,32 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                 <div className="flex items-center justify-center gap-4 text-xs text-emerald-300/60">
                   <span className="flex items-center gap-1">
                     <Shield className="w-3.5 h-3.5 text-emerald-400" />
-                    Encrypted Auth
+                    {t("Encrypted Auth")}
                   </span>
                   <span>•</span>
                   <span className="flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                    Instant Setup
+                    {t("Instant Setup")}
                   </span>
                 </div>
 
                 {/* Legal note */}
                 <p className="text-xs text-center text-emerald-200/50 pt-1 leading-relaxed">
-                  By continuing, you agree to our{" "}
+                  {t("By continuing, you agree to our")}{" "}
                   <button
                     type="button"
                     onClick={() => setActiveLegalModal("terms")}
                     className="text-emerald-400 hover:text-emerald-300 underline underline-offset-2 transition-colors"
                   >
-                    Terms of Service
+                    {t("Terms of Service")}
                   </button>{" "}
-                  and{" "}
+                  {t("and")}{" "}
                   <button
                     type="button"
                     onClick={() => setActiveLegalModal("privacy")}
                     className="text-emerald-400 hover:text-emerald-300 underline underline-offset-2 transition-colors"
                   >
-                    Privacy Policy
+                    {t("Privacy Policy")}
                   </button>
                   .
                 </p>
@@ -775,19 +787,19 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
             <div className="space-y-2">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs font-semibold uppercase tracking-wider">
                 <Star className="w-3.5 h-3.5 fill-emerald-400 text-emerald-400" />
-                <span>Verified Feedback</span>
+                <span>{t("Verified Feedback")}</span>
               </div>
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-                Built for Barbers & Salon Professionals
+                {t("Built for Barbers & Salon Professionals")}
               </h2>
               <p className="text-sm text-emerald-200/70 max-w-xl">
-                See how shop owners and master barbers streamline their business with Barber Hub.
+                {t("See how shop owners and master barbers streamline their business with Barber Hub.")}
               </p>
             </div>
 
             {/* Testimonials List */}
             <div className="grid gap-4 sm:gap-4">
-              {testimonials.map((t, idx) => (
+              {testimonials.map((testimonial, idx) => (
                 <Card
                   key={idx}
                   className="border-emerald-500/20 bg-slate-900/50 backdrop-blur-md rounded-xl p-5 hover:border-emerald-500/40 transition-colors"
@@ -795,7 +807,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                   <CardContent className="p-0 space-y-3">
                     {/* Star Rating */}
                     <div className="flex items-center gap-1">
-                      {Array.from({ length: t.rating }).map((_, i) => (
+                      {Array.from({ length: testimonial.rating }).map((_, i) => (
                         <Star
                           key={i}
                           className="w-4 h-4 fill-emerald-400 text-emerald-400"
@@ -805,21 +817,21 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
 
                     {/* Quote */}
                     <p className="text-sm text-emerald-100/90 leading-relaxed italic">
-                      "{t.quote}"
+                      "{testimonial.quote}"
                     </p>
 
                     {/* Author info */}
                     <div className="flex items-center justify-between pt-1 border-t border-emerald-500/10">
                       <div>
                         <p className="text-sm font-semibold text-white">
-                          {t.author}
+                          {testimonial.author}
                         </p>
                         <p className="text-xs text-emerald-300/70">
-                          {t.role}
+                          {testimonial.role}
                         </p>
                       </div>
                       <div className="w-8 h-8 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-xs font-bold text-emerald-300">
-                        {t.author.charAt(0)}
+                        {testimonial.author.charAt(0)}
                       </div>
                     </div>
                   </CardContent>
@@ -834,8 +846,8 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                   <MessageSquare className="w-4 h-4" />
                 </div>
                 <div>
-                  <p className="text-xs font-medium text-white">Need help getting started?</p>
-                  <p className="text-xs text-emerald-200/60">Our support team is available to assist you.</p>
+                  <p className="text-xs font-medium text-white">{t("Need help getting started?")}</p>
+                  <p className="text-xs text-emerald-200/60">{t("Our support team is available to assist you.")}</p>
                 </div>
               </div>
               <Button
@@ -844,7 +856,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                 onClick={() => setIsContactOpen(true)}
                 className="bg-transparent border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/20 hover:text-white text-xs h-8"
               >
-                Contact Us
+                {t("Contact Us")}
               </Button>
             </div>
 
@@ -855,25 +867,25 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
 
       {/* Footer / Legal Links */}
       <footer className="relative z-10 max-w-6xl w-full mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 py-4 text-xs text-emerald-200/40 border-t border-emerald-500/10">
-        <p>© {new Date().getFullYear()} Barber Hub. All rights reserved.</p>
+        <p>{t("© {year} Barber Hub. All rights reserved.", { year: new Date().getFullYear() })}</p>
         <div className="flex items-center gap-6">
           <button
             onClick={() => setActiveLegalModal("terms")}
             className="hover:text-emerald-300 transition-colors"
           >
-            Terms of Service
+            {t("Terms of Service")}
           </button>
           <button
             onClick={() => setActiveLegalModal("privacy")}
             className="hover:text-emerald-300 transition-colors"
           >
-            Privacy Policy
+            {t("Privacy Policy")}
           </button>
           <button
             onClick={() => setIsContactOpen(true)}
             className="hover:text-emerald-300 transition-colors"
           >
-            Contact Support
+            {t("Contact Support")}
           </button>
         </div>
       </footer>
@@ -887,7 +899,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                 <div className="w-8 h-8 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-400">
                   <Mail className="w-4 h-4" />
                 </div>
-                <h3 className="text-lg font-bold text-white">Contact Us</h3>
+                <h3 className="text-lg font-bold text-white">{t("Contact Us")}</h3>
               </div>
               <button
                 onClick={() => setIsContactOpen(false)}
@@ -898,7 +910,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
             </div>
 
             <p className="text-sm text-emerald-200/80 leading-relaxed">
-              Have questions about Barber Hub, enterprise features, or need assistance? Reach out directly to our team:
+              {t("Have questions about Barber Hub, enterprise features, or need assistance? Reach out directly to our team:")}
             </p>
 
             <div className="space-y-3">
@@ -910,7 +922,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                   <Mail className="w-4 h-4" />
                 </div>
                 <div>
-                  <p className="font-semibold text-white">Email Support</p>
+                  <p className="font-semibold text-white">{t("Email Support")}</p>
                   <p className="text-xs text-emerald-300/80">support@barberhub.com</p>
                 </div>
               </a>
@@ -920,8 +932,8 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                   <Phone className="w-4 h-4" />
                 </div>
                 <div>
-                  <p className="font-semibold text-white">Direct Support Line</p>
-                  <p className="text-xs text-emerald-300/80">+1 (800) 555-0199 (Mon - Fri)</p>
+                  <p className="font-semibold text-white">{t("Direct Support Line")}</p>
+                  <p className="text-xs text-emerald-300/80">{t("+1 (800) 555-0199 (Mon - Fri)")}</p>
                 </div>
               </div>
             </div>
@@ -932,7 +944,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                 onClick={() => setIsContactOpen(false)}
                 className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl"
               >
-                Close
+                {t("Close")}
               </Button>
             </div>
           </div>
@@ -949,7 +961,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                   <Shield className="w-4 h-4" />
                 </div>
                 <h3 className="text-lg font-bold text-white capitalize">
-                  {activeLegalModal === "terms" ? "Terms of Service" : "Privacy Policy"}
+                  {activeLegalModal === "terms" ? t("Terms of Service") : t("Privacy Policy")}
                 </h3>
               </div>
               <button
@@ -964,37 +976,37 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
               {activeLegalModal === "terms" ? (
                 <>
                   <p>
-                    Welcome to Barber Hub. By accessing or using our barbershop management platform, you agree to be bound by these Terms of Service.
+                    {t("Welcome to Barber Hub. By accessing or using our barbershop management platform, you agree to be bound by these Terms of Service.")}
                   </p>
-                  <h4 className="font-semibold text-white pt-2">1. Use of Service</h4>
+                  <h4 className="font-semibold text-white pt-2">{t("1. Use of Service")}</h4>
                   <p>
-                    Barber Hub provides scheduling, point-of-sale, customer management, and analytics software for barbershops and salons. You agree to use the service in compliance with all applicable laws and regulations.
+                    {t("Barber Hub provides scheduling, point-of-sale, customer management, and analytics software for barbershops and salons. You agree to use the service in compliance with all applicable laws and regulations.")}
                   </p>
-                  <h4 className="font-semibold text-white pt-2">2. User Accounts & Security</h4>
+                  <h4 className="font-semibold text-white pt-2">{t("2. User Accounts & Security")}</h4>
                   <p>
-                    You are responsible for maintaining the security of your authentication credentials. Barber Hub utilizes industry-standard OAuth providers for account authentication.
+                    {t("You are responsible for maintaining the security of your authentication credentials. Barber Hub utilizes industry-standard OAuth providers for account authentication.")}
                   </p>
-                  <h4 className="font-semibold text-white pt-2">3. Subscription & Billing</h4>
+                  <h4 className="font-semibold text-white pt-2">{t("3. Subscription & Billing")}</h4>
                   <p>
-                    Shop accounts are managed under shop-level subscription parameters. All features and data retention comply with our service level agreement.
+                    {t("Shop accounts are managed under shop-level subscription parameters. All features and data retention comply with our service level agreement.")}
                   </p>
                 </>
               ) : (
                 <>
                   <p>
-                    Your privacy is critically important to us. This Privacy Policy explains how Barber Hub collects, uses, and protects your information.
+                    {t("Your privacy is critically important to us. This Privacy Policy explains how Barber Hub collects, uses, and protects your information.")}
                   </p>
-                  <h4 className="font-semibold text-white pt-2">1. Information We Collect</h4>
+                  <h4 className="font-semibold text-white pt-2">{t("1. Information We Collect")}</h4>
                   <p>
-                    When you sign in via OAuth (Google or Facebook), we receive basic profile information (such as your name and email address) to authenticate your identity.
+                    {t("When you sign in via OAuth (Google or Facebook), we receive basic profile information (such as your name and email address) to authenticate your identity.")}
                   </p>
-                  <h4 className="font-semibold text-white pt-2">2. Data Security & Storage</h4>
+                  <h4 className="font-semibold text-white pt-2">{t("2. Data Security & Storage")}</h4>
                   <p>
-                    All business data, appointments, and client records are stored securely in encrypted cloud databases protected by Row-Level Security (RLS).
+                    {t("All business data, appointments, and client records are stored securely in encrypted cloud databases protected by Row-Level Security (RLS).")}
                   </p>
-                  <h4 className="font-semibold text-white pt-2">3. No Data Selling</h4>
+                  <h4 className="font-semibold text-white pt-2">{t("3. No Data Selling")}</h4>
                   <p>
-                    We do not sell, rent, or monetize your personal or shop data with third parties.
+                    {t("We do not sell, rent, or monetize your personal or shop data with third parties.")}
                   </p>
                 </>
               )}
@@ -1006,7 +1018,7 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
                 onClick={() => setActiveLegalModal(null)}
                 className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl"
               >
-                I Understand
+                {t("I Understand")}
               </Button>
             </div>
           </div>

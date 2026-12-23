@@ -22,6 +22,7 @@ import {
   ONBOARDING_STEPS,
   type OnboardingStep,
 } from "../../services/supabase/onboarding.service";
+import { useI18n } from "../../i18n";
 
 interface SetupChecklistProps {
   onNavigate?: (page: string) => void;
@@ -65,6 +66,7 @@ const STEP_META: Record<
  */
 export function SetupChecklist({ onNavigate }: SetupChecklistProps) {
   const { shop } = useShopContext();
+  const { t } = useI18n();
 
   const { completed, skipped, remaining, resolvedCount } = useMemo(() => {
     const completedSet = new Set(shop?.onboarding_completed_steps ?? []);
@@ -93,16 +95,18 @@ export function SetupChecklist({ onNavigate }: SetupChecklistProps) {
           <div>
             <CardTitle className="flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-primary" />
-              Finish setting up your shop
+              {t("Finish setting up your shop")}
             </CardTitle>
             <p className="text-sm text-muted-foreground mt-1">
               {remaining.length === 0
-                ? "Everything is filled in. Open the review step to finish."
-                : `${remaining.length} step${remaining.length === 1 ? "" : "s"} left. You can complete them now or resume later.`}
+                ? t("Everything is filled in. Open the review step to finish.")
+                : remaining.length === 1
+                  ? t("{count} step left. You can complete them now or resume later.", { count: remaining.length })
+                  : t("{count} steps left. You can complete them now or resume later.", { count: remaining.length })}
             </p>
           </div>
           <Badge variant="secondary">
-            {resolvedCount}/{total} done
+            {t("{done}/{total} done", { done: resolvedCount, total })}
           </Badge>
         </div>
       </CardHeader>
@@ -129,21 +133,21 @@ export function SetupChecklist({ onNavigate }: SetupChecklistProps) {
                   <Icon className="h-4 w-4" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-foreground">{meta.label}</p>
-                  <p className="text-xs text-muted-foreground">{meta.description}</p>
+                  <p className="text-sm font-medium text-foreground">{t(meta.label)}</p>
+                  <p className="text-xs text-muted-foreground">{t(meta.description)}</p>
                 </div>
                 <span className="mt-0.5 flex items-center gap-1 text-xs font-medium">
                   {isDone ? (
                     <>
                       <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                      <span className="text-emerald-600">Done</span>
+                      <span className="text-emerald-600">{t("Done")}</span>
                     </>
                   ) : isSkipped ? (
-                    <span className="text-muted-foreground">Skipped</span>
+                    <span className="text-muted-foreground">{t("Skipped")}</span>
                   ) : (
                     <>
                       <Circle className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-muted-foreground">To do</span>
+                      <span className="text-muted-foreground">{t("To do")}</span>
                     </>
                   )}
                 </span>
@@ -153,7 +157,7 @@ export function SetupChecklist({ onNavigate }: SetupChecklistProps) {
         </ul>
 
         <Button onClick={() => onNavigate?.("setup")} className="w-full sm:w-auto">
-          {remaining.length === 0 ? "Review setup" : "Continue setup"}
+          {remaining.length === 0 ? t("Review setup") : t("Continue setup")}
           <ArrowRight className="w-4 h-4 ml-2" />
         </Button>
       </CardContent>
@@ -167,6 +171,7 @@ export function SetupChecklist({ onNavigate }: SetupChecklistProps) {
  */
 export function SubscriptionStatusCard({ onNavigate }: SetupChecklistProps) {
   const subscription = useSubscription();
+  const { t } = useI18n();
 
   if (subscription.loading && !subscription.subscription) {
     return null;
@@ -174,12 +179,12 @@ export function SubscriptionStatusCard({ onNavigate }: SetupChecklistProps) {
 
   const planLabel =
     subscription.plan === "trial"
-      ? "7-Day Free Trial"
+      ? t("7-Day Free Trial")
       : subscription.plan === "six_months"
-        ? "6-Month Plan"
+        ? t("6-Month Plan")
         : subscription.plan === "yearly"
-          ? "Annual Plan"
-          : "No plan";
+          ? t("Annual Plan")
+          : t("No plan");
 
   const expired = subscription.is_expired;
   const endingSoon = subscription.is_active && subscription.days_remaining <= 7;
@@ -195,38 +200,38 @@ export function SubscriptionStatusCard({ onNavigate }: SetupChecklistProps) {
           <div>
             <CardTitle className="flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-primary" />
-              Subscription
+              {t("Subscription")}
             </CardTitle>
             <p className="text-sm text-muted-foreground mt-1">
               {subscription.is_trial && subscription.is_active
-                ? "You are on the free trial. Activate a plan to keep every feature."
+                ? t("You are on the free trial. Activate a plan to keep every feature.")
                 : expired
-                  ? "Your plan has expired. Choose a plan to restore full access."
-                  : "Your shop plan and billing status."}
+                  ? t("Your plan has expired. Choose a plan to restore full access.")
+                  : t("Your shop plan and billing status.")}
             </p>
           </div>
           <Badge
             variant={expired ? "destructive" : subscription.is_active ? "secondary" : "outline"}
           >
-            {expired ? "Expired" : subscription.is_trial ? "Trial" : subscription.status}
+            {expired ? t("Expired") : subscription.is_trial ? t("Trial") : t(subscription.status)}
           </Badge>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div>
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Plan</p>
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">{t("Plan")}</p>
             <p className="text-sm font-semibold text-foreground">{planLabel}</p>
           </div>
           <div>
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Days left</p>
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">{t("Days left")}</p>
             <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
               <CalendarClock className="w-4 h-4 text-muted-foreground" />
               {expired ? 0 : subscription.days_remaining}
             </p>
           </div>
           <div>
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Ends</p>
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">{t("Ends")}</p>
             <p className="text-sm font-semibold text-foreground">
               {subscription.end_date
                 ? new Date(subscription.end_date).toLocaleDateString()
@@ -239,9 +244,13 @@ export function SubscriptionStatusCard({ onNavigate }: SetupChecklistProps) {
           <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700">
             <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
             <span>
-              {subscription.days_remaining} day
-              {subscription.days_remaining === 1 ? "" : "s"} left. Plans are activated after the
-              payment is confirmed.
+              {subscription.days_remaining === 1
+                ? t("{days} day left. Plans are activated after the payment is confirmed.", {
+                    days: subscription.days_remaining,
+                  })
+                : t("{days} days left. Plans are activated after the payment is confirmed.", {
+                    days: subscription.days_remaining,
+                  })}
             </span>
           </div>
         )}
@@ -251,7 +260,7 @@ export function SubscriptionStatusCard({ onNavigate }: SetupChecklistProps) {
           onClick={() => onNavigate?.("subscription")}
           className="w-full sm:w-auto"
         >
-          {expired ? "Choose a plan" : "Manage subscription"}
+          {expired ? t("Choose a plan") : t("Manage subscription")}
           <ArrowRight className="w-4 h-4 ml-2" />
         </Button>
       </CardContent>

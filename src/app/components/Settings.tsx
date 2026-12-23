@@ -34,6 +34,7 @@ import {
   DEFAULT_BUSINESS_HOURS,
   type BusinessHours,
 } from "../../services/supabase/shops.service";
+import { useI18n } from "../../i18n";
 
 interface SettingsProps {
   onNavigate?: (page: string) => void;
@@ -68,6 +69,7 @@ function buildBusinessHours(
 export function Settings({ onNavigate }: SettingsProps) {
   const { profile, loading: profileLoading, updating: profileUpdating, error: profileError, updateProfile, fetchProfile } = useProfile();
   const { shop, loading: shopLoading, saving: shopSaving, error: shopError, updateShop, createShop, fetchShop } = useShopContext();
+  const { t } = useI18n();
 
   // Profile Form State
   const [fullName, setFullName] = useState("");
@@ -157,10 +159,10 @@ export function Settings({ onNavigate }: SettingsProps) {
         setProfileSaveSuccess(true);
         setTimeout(() => setProfileSaveSuccess(false), 4000);
       } else {
-        setProfileSaveError("Unable to save profile updates. Please try again.");
+        setProfileSaveError(t("Unable to save profile updates. Please try again."));
       }
     } catch (err: any) {
-      setProfileSaveError(err.message || "Failed to update profile");
+      setProfileSaveError(err.message || t("Failed to update profile"));
     }
   };
 
@@ -170,7 +172,7 @@ export function Settings({ onNavigate }: SettingsProps) {
     setShopSaveError(null);
 
     if (!shopName.trim()) {
-      setShopSaveError("Shop name is required.");
+      setShopSaveError(t("Shop name is required."));
       return;
     }
 
@@ -179,19 +181,19 @@ export function Settings({ onNavigate }: SettingsProps) {
     const taxRate = Number(shopTaxRate);
 
     if (!timePattern.test(shopOpenTime) || !timePattern.test(shopCloseTime)) {
-      setShopSaveError("Opening and closing times must use HH:MM.");
+      setShopSaveError(t("Opening and closing times must use HH:MM."));
       return;
     }
     if (shopOpenTime >= shopCloseTime) {
-      setShopSaveError("Closing time must be after the opening time.");
+      setShopSaveError(t("Closing time must be after the opening time."));
       return;
     }
     if (!Number.isFinite(slotInterval) || slotInterval < 5 || slotInterval > 240) {
-      setShopSaveError("Booking spacing must be between 5 and 240 minutes.");
+      setShopSaveError(t("Booking spacing must be between 5 and 240 minutes."));
       return;
     }
     if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) {
-      setShopSaveError("VAT rate must be between 0 and 100.");
+      setShopSaveError(t("VAT rate must be between 0 and 100."));
       return;
     }
 
@@ -223,7 +225,7 @@ export function Settings({ onNavigate }: SettingsProps) {
       setTimeout(() => setShopSaveSuccess(false), 4000);
       await fetchShop();
     } catch (err: any) {
-      setShopSaveError(err.message || "Failed to save shop settings");
+      setShopSaveError(err.message || t("Failed to save shop settings"));
     }
   };
 
@@ -243,7 +245,7 @@ export function Settings({ onNavigate }: SettingsProps) {
   };
 
   const formatDate = (dateStr?: string) => {
-    if (!dateStr) return "N/A";
+    if (!dateStr) return t("N/A");
     try {
       return new Date(dateStr).toLocaleString("en-US", {
         year: "numeric",
@@ -270,7 +272,7 @@ export function Settings({ onNavigate }: SettingsProps) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
-        <p className="text-muted-foreground text-sm">Loading workspace and profile data...</p>
+        <p className="text-muted-foreground text-sm">{t("Loading workspace and profile data...")}</p>
       </div>
     );
   }
@@ -280,9 +282,9 @@ export function Settings({ onNavigate }: SettingsProps) {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Settings & Workspace</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{t("Settings & Workspace")}</h1>
           <p className="text-muted-foreground mt-1">
-            Manage your personal profile and configure your multi-tenant barber shop business.
+            {t("Manage your personal profile and configure your multi-tenant barber shop business.")}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -297,7 +299,7 @@ export function Settings({ onNavigate }: SettingsProps) {
             ) : (
               <LogOut className="w-4 h-4 mr-2" />
             )}
-            Sign Out
+            {t("Sign Out")}
           </Button>
         </div>
       </div>
@@ -306,7 +308,7 @@ export function Settings({ onNavigate }: SettingsProps) {
         <div className="flex items-center gap-3 p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400">
           <AlertCircle className="w-5 h-5 flex-shrink-0" />
           <div className="text-sm font-medium">
-            No shop is linked to this account yet. Enter your shop details below and save to create it.
+            {t("No shop is linked to this account yet. Enter your shop details below and save to create it.")}
           </div>
         </div>
       )}
@@ -315,11 +317,11 @@ export function Settings({ onNavigate }: SettingsProps) {
         <TabsList className="grid grid-cols-2 max-w-md">
           <TabsTrigger value="shop" className="flex items-center gap-2">
             <Store className="w-4 h-4" />
-            Shop Business Details
+            {t("Shop Business Details")}
           </TabsTrigger>
           <TabsTrigger value="profile" className="flex items-center gap-2">
             <User className="w-4 h-4" />
-            Personal Profile
+            {t("Personal Profile")}
           </TabsTrigger>
         </TabsList>
 
@@ -329,7 +331,7 @@ export function Settings({ onNavigate }: SettingsProps) {
             <div className="flex items-center gap-3 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 animate-in fade-in">
               <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
               <div className="text-sm font-medium">
-                Shop business details updated successfully in Supabase!
+                {t("Shop business details updated successfully in Supabase!")}
               </div>
             </div>
           )}
@@ -345,15 +347,15 @@ export function Settings({ onNavigate }: SettingsProps) {
             {/* Shop Quick Overview */}
             <Card className="md:col-span-1 shadow-sm">
               <CardHeader className="text-center pb-2">
-                <CardTitle className="text-lg">Shop Overview</CardTitle>
-                <CardDescription>Tenant details</CardDescription>
+                <CardTitle className="text-lg">{t("Shop Overview")}</CardTitle>
+                <CardDescription>{t("Tenant details")}</CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col items-center text-center space-y-4 pt-2">
                 <div className="w-24 h-24 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shadow-sm overflow-hidden">
                   {shopLogoUrl ? (
                     <img
                       src={shopLogoUrl}
-                      alt={shopName || "Shop Logo"}
+                      alt={shopName || t("Shop Logo")}
                       className="w-full h-full object-cover"
                       onError={(e) => {
                         (e.target as HTMLElement).style.display = "none";
@@ -365,29 +367,29 @@ export function Settings({ onNavigate }: SettingsProps) {
                 </div>
 
                 <div className="space-y-1">
-                  <h3 className="font-semibold text-lg">{shopName || shop?.name || "My Barber Shop"}</h3>
+                  <h3 className="font-semibold text-lg">{shopName || shop?.name || t("My Barber Shop")}</h3>
                   <p className="text-xs text-muted-foreground font-mono bg-muted/60 px-2 py-0.5 rounded">
                     /{shopSlug || shop?.slug || "shop"}
                   </p>
                   <div className="pt-2 flex justify-center gap-2">
                     <Badge variant="secondary" className="text-xs font-normal">
                       <ShieldCheck className="w-3 h-3 mr-1 text-emerald-500" />
-                      Isolated Tenant
+                      {t("Isolated Tenant")}
                     </Badge>
                   </div>
                 </div>
 
                 <div className="w-full border-t pt-4 space-y-2 text-xs text-left text-muted-foreground">
                   <div className="flex items-center justify-between">
-                    <span>Currency</span>
+                    <span>{t("Currency")}</span>
                     <strong className="text-foreground font-mono">{shop?.currency || "DZD"}</strong>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span>Timezone</span>
+                    <span>{t("Timezone")}</span>
                     <span className="text-foreground">{shop?.timezone || "Africa/Algiers"}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span>Created</span>
+                    <span>{t("Created")}</span>
                     <span className="text-foreground">{formatDate(shop?.created_at).split(",")[0]}</span>
                   </div>
                 </div>
@@ -399,17 +401,17 @@ export function Settings({ onNavigate }: SettingsProps) {
               <CardHeader>
                 <div className="flex items-center gap-2">
                   <Store className="w-5 h-5 text-primary" />
-                  <CardTitle>Edit Shop Information</CardTitle>
+                  <CardTitle>{t("Edit Shop Information")}</CardTitle>
                 </div>
                 <CardDescription>
-                  Modify your barber shop business location, contact info, and public slug.
+                  {t("Modify your barber shop business location, contact info, and public slug.")}
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleShopSubmit} className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <Label htmlFor="shop-name-input">Shop Name *</Label>
+                      <Label htmlFor="shop-name-input">{t("Shop Name *")}</Label>
                       <div className="relative">
                         <Store className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                         <Input
@@ -424,7 +426,7 @@ export function Settings({ onNavigate }: SettingsProps) {
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="shop-slug-input">Shop Slug (Unique URL)</Label>
+                      <Label htmlFor="shop-slug-input">{t("Shop Slug (Unique URL)")}</Label>
                       <div className="relative">
                         <Hash className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                         <Input
@@ -440,7 +442,7 @@ export function Settings({ onNavigate }: SettingsProps) {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <Label htmlFor="shop-phone-input">Phone Number</Label>
+                      <Label htmlFor="shop-phone-input">{t("Phone Number")}</Label>
                       <div className="relative">
                         <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                         <Input
@@ -454,7 +456,7 @@ export function Settings({ onNavigate }: SettingsProps) {
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="shop-email-input">Business Email</Label>
+                      <Label htmlFor="shop-email-input">{t("Business Email")}</Label>
                       <div className="relative">
                         <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                         <Input
@@ -469,7 +471,7 @@ export function Settings({ onNavigate }: SettingsProps) {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="shop-address-input">Street Address</Label>
+                    <Label htmlFor="shop-address-input">{t("Street Address")}</Label>
                     <div className="relative">
                       <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                       <Input
@@ -484,7 +486,7 @@ export function Settings({ onNavigate }: SettingsProps) {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <Label htmlFor="shop-city-input">City</Label>
+                      <Label htmlFor="shop-city-input">{t("City")}</Label>
                       <div className="relative">
                         <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                         <Input
@@ -498,7 +500,7 @@ export function Settings({ onNavigate }: SettingsProps) {
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="shop-country-input">Country</Label>
+                      <Label htmlFor="shop-country-input">{t("Country")}</Label>
                       <div className="relative">
                         <Globe className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                         <Input
@@ -514,7 +516,7 @@ export function Settings({ onNavigate }: SettingsProps) {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <Label htmlFor="shop-currency-input">Currency Code</Label>
+                      <Label htmlFor="shop-currency-input">{t("Currency Code")}</Label>
                       <Input
                         id="shop-currency-input"
                         type="text"
@@ -525,7 +527,7 @@ export function Settings({ onNavigate }: SettingsProps) {
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="shop-timezone-input">Timezone</Label>
+                      <Label htmlFor="shop-timezone-input">{t("Timezone")}</Label>
                       <Input
                         id="shop-timezone-input"
                         type="text"
@@ -539,18 +541,16 @@ export function Settings({ onNavigate }: SettingsProps) {
                     <div>
                       <h4 className="text-sm font-semibold flex items-center gap-2">
                         <Clock className="w-4 h-4 text-muted-foreground" />
-                        Booking hours, slots & VAT
+                        {t("Booking hours, slots & VAT")}
                       </h4>
                       <p className="text-xs text-muted-foreground mt-1">
-                        These hours control the times customers can book on your public website.
-                        Every appointment keeps its exact service duration; the spacing below is
-                        only the minimum gap between bookings.
+                        {t("These hours control the times customers can book on your public website. Every appointment keeps its exact service duration; the spacing below is only the minimum gap between bookings.")}
                       </p>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                       <div className="space-y-1.5">
-                        <Label htmlFor="shop-open-time">Opening time</Label>
+                        <Label htmlFor="shop-open-time">{t("Opening time")}</Label>
                         <Input
                           id="shop-open-time"
                           type="time"
@@ -560,7 +560,7 @@ export function Settings({ onNavigate }: SettingsProps) {
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="shop-close-time">Closing time</Label>
+                        <Label htmlFor="shop-close-time">{t("Closing time")}</Label>
                         <Input
                           id="shop-close-time"
                           type="time"
@@ -570,7 +570,7 @@ export function Settings({ onNavigate }: SettingsProps) {
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="shop-slot-interval">Booking spacing (min)</Label>
+                        <Label htmlFor="shop-slot-interval">{t("Booking spacing (min)")}</Label>
                         <Input
                           id="shop-slot-interval"
                           type="number"
@@ -582,14 +582,13 @@ export function Settings({ onNavigate }: SettingsProps) {
                           required
                         />
                         <p className="text-[11px] text-muted-foreground leading-snug">
-                          Minimum gap only. A 45-min service is offered at 09:00, 09:45, 10:30…
-                          so no extra 15 minutes are reserved.
+                          {t("Minimum gap only. A 45-min service is offered at 09:00, 09:45, 10:30… so no extra 15 minutes are reserved.")}
                         </p>
                       </div>
                       <div className="space-y-1.5">
                         <Label htmlFor="shop-tax-rate" className="flex items-center gap-1.5">
                           <Percent className="w-3.5 h-3.5 text-muted-foreground" />
-                          VAT rate (%)
+                          {t("VAT rate (%)")}
                         </Label>
                         <Input
                           id="shop-tax-rate"
@@ -605,7 +604,7 @@ export function Settings({ onNavigate }: SettingsProps) {
                     </div>
 
                     <div className="space-y-2">
-                      <Label>Closed days</Label>
+                      <Label>{t("Closed days")}</Label>
                       <div className="flex flex-wrap gap-2">
                         {WEEK_DAYS.map((day) => {
                           const isClosed = shopClosedDays.includes(day.value);
@@ -621,13 +620,13 @@ export function Settings({ onNavigate }: SettingsProps) {
                                   : "border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground"
                               }`}
                             >
-                              {day.label}
+                              {t(day.label)}
                             </button>
                           );
                         })}
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        Closed days are hidden from the public booking calendar.
+                        {t("Closed days are hidden from the public booking calendar.")}
                       </p>
                     </div>
                   </div>
@@ -639,18 +638,18 @@ export function Settings({ onNavigate }: SettingsProps) {
                       onClick={() => fetchShop()}
                       disabled={shopSaving}
                     >
-                      Reset
+                      {t("Reset")}
                     </Button>
                     <Button type="submit" disabled={shopSaving} className="min-w-[130px]">
                       {shopSaving ? (
                         <>
                           <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                          Saving...
+                          {t("Saving...")}
                         </>
                       ) : (
                         <>
                           <Save className="w-4 h-4 mr-2" />
-                          Save Shop
+                          {t("Save Shop")}
                         </>
                       )}
                     </Button>
@@ -667,7 +666,7 @@ export function Settings({ onNavigate }: SettingsProps) {
             <div className="flex items-center gap-3 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 animate-in fade-in">
               <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
               <div className="text-sm font-medium">
-                Profile updated successfully in Supabase!
+                {t("Profile updated successfully in Supabase!")}
               </div>
             </div>
           )}
@@ -682,15 +681,15 @@ export function Settings({ onNavigate }: SettingsProps) {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <Card className="md:col-span-1 shadow-sm">
               <CardHeader className="text-center pb-2">
-                <CardTitle className="text-lg">Profile Overview</CardTitle>
-                <CardDescription>Your personal identity</CardDescription>
+                <CardTitle className="text-lg">{t("Profile Overview")}</CardTitle>
+                <CardDescription>{t("Your personal identity")}</CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col items-center text-center space-y-4 pt-2">
                 <div className="w-28 h-28 rounded-full overflow-hidden bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center text-primary-foreground shadow-lg ring-4 ring-background border border-primary/20">
                   {avatarUrl ? (
                     <img
                       src={avatarUrl}
-                      alt={fullName || "User Avatar"}
+                      alt={fullName || t("User Avatar")}
                       className="w-full h-full object-cover"
                       onError={(e) => {
                         (e.target as HTMLElement).style.display = "none";
@@ -705,15 +704,15 @@ export function Settings({ onNavigate }: SettingsProps) {
 
                 <div className="space-y-1">
                   <h3 className="font-semibold text-lg">
-                    {fullName || profile?.full_name || "Anonymous User"}
+                    {fullName || profile?.full_name || t("Anonymous User")}
                   </h3>
                   <p className="text-xs text-muted-foreground break-all">
-                    {profile?.email || "No email linked"}
+                    {profile?.email || t("No email linked")}
                   </p>
                   <div className="pt-2 flex justify-center gap-2">
                     <Badge variant="secondary" className="text-xs font-normal">
                       <ShieldCheck className="w-3 h-3 mr-1 text-emerald-500" />
-                      Shop Owner
+                      {t("Shop Owner")}
                     </Badge>
                   </div>
                 </div>
@@ -722,7 +721,7 @@ export function Settings({ onNavigate }: SettingsProps) {
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5" />
-                      Joined
+                      {t("Joined")}
                     </span>
                     <span className="font-medium text-foreground">
                       {formatDate(profile?.created_at).split(",")[0]}
@@ -731,7 +730,7 @@ export function Settings({ onNavigate }: SettingsProps) {
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5" />
-                      Updated
+                      {t("Updated")}
                     </span>
                     <span className="font-medium text-foreground">
                       {formatDate(profile?.updated_at).split(",")[0]}
@@ -745,16 +744,16 @@ export function Settings({ onNavigate }: SettingsProps) {
               <CardHeader>
                 <div className="flex items-center gap-2">
                   <User className="w-5 h-5 text-primary" />
-                  <CardTitle>Personal Details</CardTitle>
+                  <CardTitle>{t("Personal Details")}</CardTitle>
                 </div>
                 <CardDescription>
-                  Update your owner profile name and avatar image.
+                  {t("Update your owner profile name and avatar image.")}
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleProfileSubmit} className="space-y-5">
                   <div className="space-y-2">
-                    <Label htmlFor="full_name_input">Full Name</Label>
+                    <Label htmlFor="full_name_input">{t("Full Name")}</Label>
                     <div className="relative">
                       <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                       <Input
@@ -769,7 +768,7 @@ export function Settings({ onNavigate }: SettingsProps) {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="avatar_url_input">Avatar Image URL</Label>
+                    <Label htmlFor="avatar_url_input">{t("Avatar Image URL")}</Label>
                     <div className="relative">
                       <Camera className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                       <Input
@@ -783,7 +782,7 @@ export function Settings({ onNavigate }: SettingsProps) {
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-muted-foreground">Email Address (Read-only)</Label>
+                    <Label className="text-muted-foreground">{t("Email Address (Read-only)")}</Label>
                     <div className="relative">
                       <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                       <Input
@@ -796,7 +795,7 @@ export function Settings({ onNavigate }: SettingsProps) {
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-muted-foreground">User ID (auth.uid)</Label>
+                    <Label className="text-muted-foreground">{t("User ID (auth.uid)")}</Label>
                     <div className="relative">
                       <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                       <Input
@@ -815,18 +814,18 @@ export function Settings({ onNavigate }: SettingsProps) {
                       onClick={() => fetchProfile()}
                       disabled={profileUpdating}
                     >
-                      Reset
+                      {t("Reset")}
                     </Button>
                     <Button type="submit" disabled={profileUpdating} className="min-w-[130px]">
                       {profileUpdating ? (
                         <>
                           <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                          Saving...
+                          {t("Saving...")}
                         </>
                       ) : (
                         <>
                           <Save className="w-4 h-4 mr-2" />
-                          Save Changes
+                          {t("Save Changes")}
                         </>
                       )}
                     </Button>

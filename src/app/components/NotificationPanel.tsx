@@ -2,6 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import { Bell, AlertCircle, CheckCircle, Info, AlertTriangle } from "lucide-react";
+import { useI18n } from "../../i18n";
 
 interface Notification {
   id: string;
@@ -23,6 +24,7 @@ export function NotificationPanel({
   onMarkAsRead,
   onMarkAllAsRead,
 }: NotificationPanelProps) {
+  const { t } = useI18n();
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   const getIcon = (type: string) => {
@@ -44,7 +46,7 @@ export function NotificationPanel({
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center gap-2">
             <Bell className="w-5 h-5" />
-            Notifications
+            {t("Notifications")}
             {unreadCount > 0 && (
               <Badge variant="default" className="ml-2">
                 {unreadCount}
@@ -53,7 +55,7 @@ export function NotificationPanel({
           </CardTitle>
           {unreadCount > 0 && (
             <Button variant="ghost" size="sm" onClick={onMarkAllAsRead}>
-              Mark all as read
+              {t("Mark all as read")}
             </Button>
           )}
         </div>
@@ -63,7 +65,7 @@ export function NotificationPanel({
           {notifications.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               <Bell className="w-12 h-12 mx-auto mb-3 opacity-30" />
-              <p>No notifications</p>
+              <p>{t("No notifications")}</p>
             </div>
           ) : (
             notifications.map((notification) => (

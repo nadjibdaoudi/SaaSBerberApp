@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { Clock } from "lucide-react";
+import { useI18n } from "../../i18n";
 
 interface Activity {
   id: string;
@@ -18,6 +19,7 @@ interface ActivityFeedProps {
 }
 
 export function ActivityFeed({ activities, maxItems = 10 }: ActivityFeedProps) {
+  const { t } = useI18n();
   const displayActivities = activities.slice(0, maxItems);
 
   const getStatusColor = (status?: string) => {
@@ -40,7 +42,7 @@ export function ActivityFeed({ activities, maxItems = 10 }: ActivityFeedProps) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Clock className="w-5 h-5" />
-          Recent Activity
+          {t("Recent Activity")}
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -60,7 +62,7 @@ export function ActivityFeed({ activities, maxItems = 10 }: ActivityFeedProps) {
                     </p>
                     {activity.user && (
                       <p className="text-xs text-muted-foreground mt-1">
-                        by <span className="font-medium">{activity.user}</span>
+                        {t("by")} <span className="font-medium">{activity.user}</span>
                       </p>
                     )}
                   </div>
@@ -70,7 +72,7 @@ export function ActivityFeed({ activities, maxItems = 10 }: ActivityFeedProps) {
                 </div>
                 {activity.status && (
                   <Badge className={`mt-2 ${getStatusColor(activity.status)}`} variant="outline">
-                    {activity.status}
+                    {t(activity.status)}
                   </Badge>
                 )}
               </div>
