@@ -148,11 +148,11 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
       setEmployees(employeeRows);
     } catch (err: any) {
       console.error("Dashboard load failed:", err);
-      setError(err.message || t("Could not load the dashboard."));
+      setError(err.message || "Could not load the dashboard.");
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, []);
 
   useEffect(() => {
     void load();
@@ -545,7 +545,7 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
 
       {error && (
         <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600">
-          {error}
+          {t(error)}
         </div>
       )}
 
