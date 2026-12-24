@@ -69,7 +69,7 @@ function buildBusinessHours(
 export function Settings({ onNavigate }: SettingsProps) {
   const { profile, loading: profileLoading, updating: profileUpdating, error: profileError, updateProfile, fetchProfile } = useProfile();
   const { shop, loading: shopLoading, saving: shopSaving, error: shopError, updateShop, createShop, fetchShop } = useShopContext();
-  const { t } = useI18n();
+  const { t, lang, setLang } = useI18n();
 
   // Profile Form State
   const [fullName, setFullName] = useState("");
@@ -303,6 +303,52 @@ export function Settings({ onNavigate }: SettingsProps) {
           </Button>
         </div>
       </div>
+
+      <Card className="shadow-sm">
+        <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Globe className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="font-semibold">{t("Interface Language")}</p>
+              <p className="text-xs text-muted-foreground">
+                {t("Choose the language used across your dashboard.")}
+              </p>
+            </div>
+          </div>
+          <div
+            className="inline-flex rounded-xl border border-border bg-muted/40 p-1"
+            role="group"
+            aria-label={t("Interface Language")}
+          >
+            <button
+              type="button"
+              onClick={() => setLang("en")}
+              aria-pressed={lang === "en"}
+              className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors cursor-pointer ${
+                lang === "en"
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              English
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang("ar")}
+              aria-pressed={lang === "ar"}
+              className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors cursor-pointer ${
+                lang === "ar"
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              العربية
+            </button>
+          </div>
+        </CardContent>
+      </Card>
 
       {!shop && !shopLoading && (
         <div className="flex items-center gap-3 p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400">

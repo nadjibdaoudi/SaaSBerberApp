@@ -2,6 +2,8 @@ export const commonAr: Record<string, string> = {
   'Switch language': 'تغيير اللغة',
   English: 'English',
   'العربية': 'العربية',
+  'Interface Language': 'لغة الواجهة',
+  'Choose the language used across your dashboard.': 'اختر اللغة المستخدمة في لوحة التحكم.',
   'Loading...': 'جارٍ التحميل...',
   'Save': 'حفظ',
   'Cancel': 'إلغاء',
