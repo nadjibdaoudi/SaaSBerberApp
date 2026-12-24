@@ -35,6 +35,7 @@ import {
   type BusinessHours,
 } from "../../services/supabase/shops.service";
 import { useI18n } from "../../i18n";
+import { ShopLogoManager } from "../../components/ShopLogoManager";
 
 interface SettingsProps {
   onNavigate?: (page: string) => void;
@@ -96,6 +97,7 @@ export function Settings({ onNavigate }: SettingsProps) {
   const [shopClosedDays, setShopClosedDays] = useState<number[]>([]);
   const [shopSaveSuccess, setShopSaveSuccess] = useState(false);
   const [shopSaveError, setShopSaveError] = useState<string | null>(null);
+  const [logoBusy, setLogoBusy] = useState(false);
 
   const [isSigningOut, setIsSigningOut] = useState(false);
 
@@ -106,35 +108,44 @@ export function Settings({ onNavigate }: SettingsProps) {
     }
   }, [profile]);
 
-  useEffect(() => {
-    if (shop) {
-      setShopName(shop.name || "");
-      setShopSlug(shop.slug || "");
-      setShopPhone(shop.phone || "");
-      setShopEmail(shop.email || "");
-      setShopAddress(shop.address || "");
-      setShopCity(shop.city || "");
-      setShopCountry(shop.country || "Algeria");
-      setShopCurrency(shop.currency || "DZD");
-      setShopTimezone(shop.timezone || "Africa/Algiers");
-      setShopMonthlyGoal(String(shop.monthly_revenue_goal ?? 0));
-      setShopLogoUrl(shop.logo_url || "");
+  const applyShopToForm = (source: typeof shop) => {
+    if (!source) return;
+    setShopName(source.name || "");
+    setShopSlug(source.slug || "");
+    setShopPhone(source.phone || "");
+    setShopEmail(source.email || "");
+    setShopAddress(source.address || "");
+    setShopCity(source.city || "");
+    setShopCountry(source.country || "Algeria");
+    setShopCurrency(source.currency || "DZD");
+    setShopTimezone(source.timezone || "Africa/Algiers");
+    setShopMonthlyGoal(String(source.monthly_revenue_goal ?? 0));
+    setShopLogoUrl(source.logo_url || "");
 
-      const hours = shop.business_hours ?? DEFAULT_BUSINESS_HOURS;
-      const days = Object.entries(hours);
-      const firstOpenDay = days.find(([, day]) => !day.closed)?.[1];
-      setShopOpenTime(firstOpenDay?.open || "09:00");
-      setShopCloseTime(firstOpenDay?.close || "19:00");
-      setShopSlotInterval(String(shop.slot_interval ?? 15));
-      setShopTaxRate(String(shop.tax_rate ?? 19));
-      setShopClosedDays(
-        days
-          .filter(([, day]) => day.closed)
-          .map(([day]) => Number(day))
-          .filter((day) => Number.isFinite(day))
-      );
-    }
-  }, [shop]);
+    const hours = source.business_hours ?? DEFAULT_BUSINESS_HOURS;
+    const days = Object.entries(hours);
+    const firstOpenDay = days.find(([, day]) => !day.closed)?.[1];
+    setShopOpenTime(firstOpenDay?.open || "09:00");
+    setShopCloseTime(firstOpenDay?.close || "19:00");
+    setShopSlotInterval(String(source.slot_interval ?? 15));
+    setShopTaxRate(String(source.tax_rate ?? 19));
+    setShopClosedDays(
+      days
+        .filter(([, day]) => day.closed)
+        .map(([day]) => Number(day))
+        .filter((day) => Number.isFinite(day))
+    );
+  };
+
+  // Load the form when the shop changes, but do not overwrite unsaved edits
+  // when a logo upload updates the same shop row in place.
+  useEffect(() => {
+    applyShopToForm(shop);
+  }, [shop?.id]);
+
+  useEffect(() => {
+    if (shop) setShopLogoUrl(shop.logo_url || "");
+  }, [shop?.logo_url]);
 
   const toggleClosedDay = (day: number) => {
     setShopClosedDays((previous) =>
@@ -196,6 +207,11 @@ export function Settings({ onNavigate }: SettingsProps) {
       setShopSaveError(t("VAT rate must be between 0 and 100."));
       return;
     }
+    const logoValue = shopLogoUrl.trim();
+    if (logoValue && !/^https?:\/\//i.test(logoValue)) {
+      setShopSaveError(t("Logo URL must start with http:// or https://"));
+      return;
+    }
 
     try {
       const payload = {
@@ -212,7 +228,7 @@ export function Settings({ onNavigate }: SettingsProps) {
         slot_interval: slotInterval,
         tax_rate: taxRate,
         monthly_revenue_goal: Number(shopMonthlyGoal || 0),
-        logo_url: shopLogoUrl.trim() || undefined,
+        logo_url: logoValue || null,
       };
 
       if (shop) {
@@ -227,6 +243,17 @@ export function Settings({ onNavigate }: SettingsProps) {
     } catch (err: any) {
       setShopSaveError(err.message || t("Failed to save shop settings"));
     }
+  };
+
+  const handleSaveShopLogo = async (value: string | null) => {
+    await updateShop({ logo_url: value });
+  };
+
+  const handleResetShop = async () => {
+    setShopSaveError(null);
+    setShopSaveSuccess(false);
+    const fresh = await fetchShop();
+    applyShopToForm(fresh ?? shop);
   };
 
   const handleSignOut = async () => {
@@ -400,6 +427,7 @@ export function Settings({ onNavigate }: SettingsProps) {
                 <div className="w-24 h-24 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shadow-sm overflow-hidden">
                   {shopLogoUrl ? (
                     <img
+                      key={shopLogoUrl}
                       src={shopLogoUrl}
                       alt={shopName || t("Shop Logo")}
                       className="w-full h-full object-cover"
@@ -455,6 +483,15 @@ export function Settings({ onNavigate }: SettingsProps) {
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleShopSubmit} className="space-y-4">
+                  <ShopLogoManager
+                    logoUrl={shopLogoUrl}
+                    onLogoChange={setShopLogoUrl}
+                    onSaveLogo={handleSaveShopLogo}
+                    shopId={shop?.id}
+                    disabled={shopSaving}
+                    onBusyChange={setLogoBusy}
+                  />
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                       <Label htmlFor="shop-name-input">{t("Shop Name *")}</Label>
@@ -681,12 +718,12 @@ export function Settings({ onNavigate }: SettingsProps) {
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => fetchShop()}
-                      disabled={shopSaving}
+                      onClick={handleResetShop}
+                      disabled={shopSaving || logoBusy}
                     >
                       {t("Reset")}
                     </Button>
-                    <Button type="submit" disabled={shopSaving} className="min-w-[130px]">
+                    <Button type="submit" disabled={shopSaving || logoBusy} className="min-w-[130px]">
                       {shopSaving ? (
                         <>
                           <Loader2 className="w-4 h-4 mr-2 animate-spin" />

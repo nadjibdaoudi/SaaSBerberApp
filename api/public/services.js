@@ -1,4 +1,4 @@
-import { cors, getAdminClient, getShopSlug, json, resolveShop } from './_supabase.js';
+import { cors, getAdminClient, getShopSlug, json, publicShop, resolveShop } from './_supabase.js';
 
 export default async function handler(req, res) {
   cors(res);
@@ -19,7 +19,7 @@ export default async function handler(req, res) {
     if (error) throw error;
 
     return json(res, 200, {
-      shop: { id: shop.id, name: shop.name, slug: shop.slug, currency: shop.currency || 'DZD' },
+      shop: publicShop(shop),
       services: (data || []).map((s, i) => ({
         id: s.id,
         number: String(i + 1).padStart(2, '0'),

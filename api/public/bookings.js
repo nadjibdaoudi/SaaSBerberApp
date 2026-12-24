@@ -1,4 +1,4 @@
-import { cors, getAdminClient, getShopSlug, json, readJson, resolveShop, to24h } from './_supabase.js';
+import { cors, getAdminClient, getShopSlug, json, publicShop, readJson, resolveShop, to24h } from './_supabase.js';
 import {
   filterServiceEmployees,
   fitsWorkingDay,
@@ -117,7 +117,7 @@ async function cancelBooking(supabase, shop, req, body) {
       ok: true,
       id: appointment.id,
       status: 'cancelled',
-      shop: { id: shop.id, name: shop.name, slug: shop.slug, currency: shop.currency || 'DZD' },
+      shop: publicShop(shop),
     },
   };
 }
@@ -338,7 +338,7 @@ export default async function handler(req, res) {
       status: row.status,
       duration: row.duration,
       barberName: employee?.name || null,
-      shop: { id: shop.id, name: shop.name, slug: shop.slug, currency: shop.currency || 'DZD' },
+      shop: publicShop(shop),
       message: 'Booking created and visible in SaaS dashboard.',
     });
   } catch (err) {

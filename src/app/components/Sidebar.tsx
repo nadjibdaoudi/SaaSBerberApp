@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "./ui/utils";
 import { useProfile } from "../../hooks/useProfile";
 import { useShopContext } from "../../contexts/ShopContext";
@@ -32,12 +32,18 @@ interface SidebarProps {
 
 export function Sidebar({ currentPage, onPageChange }: SidebarProps) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
   const { profile } = useProfile();
   const { shop } = useShopContext();
   const { t } = useI18n();
 
   const shopTitle = shop?.name || "Barber Hub";
   const shopSubtitle = shop?.city ? `${shop.city}, ${shop.country || t("Algeria")}` : t("Salon Management");
+  const shopLogoUrl = shop?.logo_url || "";
+
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [shopLogoUrl]);
 
   const displayName = profile?.full_name || "Liam Gallagher";
   const displayRole = t("Shop Owner");
@@ -193,8 +199,17 @@ export function Sidebar({ currentPage, onPageChange }: SidebarProps) {
             )}
           </button>
           
-          <div className="w-12 h-12 bg-gradient-to-br from-sidebar-primary to-sidebar-primary/80 rounded-full flex items-center justify-center shadow-lg">
-            <Scissors className="w-6 h-6 text-sidebar-primary-foreground" />
+          <div className="w-12 h-12 bg-gradient-to-br from-sidebar-primary to-sidebar-primary/80 rounded-full flex items-center justify-center shadow-lg overflow-hidden">
+            {shopLogoUrl && !logoFailed ? (
+              <img
+                src={shopLogoUrl}
+                alt={shopTitle}
+                className="w-full h-full object-cover"
+                onError={() => setLogoFailed(true)}
+              />
+            ) : (
+              <Scissors className="w-6 h-6 text-sidebar-primary-foreground" />
+            )}
           </div>
           {isExpanded && (
             <div className="mt-3 text-center max-w-[190px] px-1">

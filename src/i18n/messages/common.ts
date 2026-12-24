@@ -70,4 +70,46 @@ export const commonAr: Record<string, string> = {
   'Weekly': 'أسبوعي',
   'monthly': 'شهري',
   'prorated': 'تناسبي',
+  // Shop logo uploads
+  'Shop logo': 'شعار المتجر',
+  'Logo URL': 'رابط الشعار',
+  'Logo URL must start with http:// or https://': 'يجب أن يبدأ رابط الشعار بـ http:// أو https://',
+  'Shop logo preview': 'معاينة شعار المتجر',
+  'Upload a square image for best results. It will appear in the dashboard and on the public booking page.':
+    'ارفع صورة مربعة للحصول على أفضل نتيجة. ستظهر في لوحة التحكم وفي صفحة الحجز العامة.',
+  'PNG, JPG, or WebP. Maximum 2 MB.': 'صيغ PNG أو JPG أو WebP. الحد الأقصى 2 ميغابايت.',
+  'Choose image': 'اختر صورة',
+  'Choose another image': 'اختر صورة أخرى',
+  'Upload logo': 'رفع الشعار',
+  'Uploading...': 'جارٍ الرفع...',
+  'Removing...': 'جارٍ الحذف...',
+  'Remove logo': 'إزالة الشعار',
+  'Selected: {name} ({size})': 'المحدد: {name} ({size})',
+  'Logo upload is available after your shop is created.': 'يتوفر رفع الشعار بعد إنشاء متجرك.',
+  'Or paste a public image URL': 'أو الصق رابط صورة عامًا',
+  'External image URLs are saved with the rest of your shop details.':
+    'تُحفظ روابط الصور الخارجية مع بقية بيانات متجرك.',
+  'Logo uploaded successfully.': 'تم رفع الشعار بنجاح.',
+  'Logo removed.': 'تمت إزالة الشعار.',
+  'The new logo was saved, but the previous file could not be deleted from storage.':
+    'تم حفظ الشعار الجديد، لكن تعذّر حذف الملف السابق من التخزين.',
+  'The logo was removed from your shop, but its stored file could not be deleted.':
+    'تمت إزالة الشعار من متجرك، لكن تعذّر حذف ملفه المخزّن.',
+  'Select a logo image first.': 'اختر صورة شعار أولًا.',
+  'The selected logo file is empty.': 'ملف الشعار المحدد فارغ.',
+  'Logo must be a PNG, JPG, or WebP image.': 'يجب أن يكون الشعار صورة PNG أو JPG أو WebP.',
+  'Logo must be 2 MB or smaller.': 'يجب ألا يتجاوز حجم الشعار 2 ميغابايت.',
+  'Please sign in again before uploading a logo.': 'يرجى تسجيل الدخول مجددًا قبل رفع الشعار.',
+  'You do not have permission to upload a logo for this shop.':
+    'ليس لديك إذن لرفع شعار لهذا المتجر.',
+  'Could not upload the logo. Please try again.': 'تعذّر رفع الشعار. يرجى المحاولة مرة أخرى.',
+  'Logo storage is not configured yet. Please contact support.':
+    'لم يتم إعداد تخزين الشعارات بعد. يرجى التواصل مع الدعم.',
+  'Could not remove the logo. Please try again.': 'تعذّر إزالة الشعار. يرجى المحاولة مرة أخرى.',
+  'Could not remove the logo file from storage. Please try again.':
+    'تعذّر حذف ملف الشعار من التخزين. يرجى المحاولة مرة أخرى.',
+  'You do not have permission to remove this logo file.': 'ليس لديك إذن لحذف ملف الشعار هذا.',
+  'Could not save the logo. Please try again.': 'تعذّر حفظ الشعار. يرجى المحاولة مرة أخرى.',
+  'No shop is linked yet. Save your shop details before uploading a logo.':
+    'لا يوجد متجر مرتبط بعد. احفظ بيانات متجرك قبل رفع الشعار.',
 };

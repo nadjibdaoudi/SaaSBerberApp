@@ -9,10 +9,10 @@ export function useShop() {
   const [error, setError] = useState<string | null>(null);
   const [ownerId, setOwnerId] = useState<string | null>(null);
 
-  const fetchShop = useCallback(async () => {
+  const fetchShop = useCallback(async (): Promise<Shop | null> => {
     if (!supabase) {
       setLoading(false);
-      return;
+      return null;
     }
 
     try {
@@ -24,7 +24,7 @@ export function useShop() {
         setShop(null);
         setOwnerId(null);
         setLoading(false);
-        return;
+        return null;
       }
 
       const currentOwnerId = userData.user.id;
@@ -32,9 +32,11 @@ export function useShop() {
 
       const currentShop = await shopsService.getCurrentShop(currentOwnerId);
       setShop(currentShop);
+      return currentShop;
     } catch (err: any) {
       console.error("useShop fetch error:", err);
       setError(err.message || "Failed to load shop");
+      return null;
     } finally {
       setLoading(false);
     }

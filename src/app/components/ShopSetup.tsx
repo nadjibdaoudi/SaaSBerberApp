@@ -44,6 +44,7 @@ import {
 } from "../../services/supabase/onboarding.service";
 import { clearShopDraft, getShopDraft } from "../../lib/onboardingDraft";
 import { useI18n } from "../../i18n";
+import { ShopLogoManager } from "../../components/ShopLogoManager";
 
 interface ShopSetupProps {
   onCompleted?: () => void;
@@ -158,6 +159,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
 
   // Logo
   const [logoUrl, setLogoUrl] = useState("");
+  const [logoBusy, setLogoBusy] = useState(false);
 
   const completedSteps = useMemo(
     () => new Set(shop?.onboarding_completed_steps ?? []),
@@ -182,6 +184,10 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
     setTaxRate(Number(shop.tax_rate ?? 19));
     setLogoUrl(shop.logo_url || "");
   }, [shop?.id]);
+
+  useEffect(() => {
+    if (shop) setLogoUrl(shop.logo_url || "");
+  }, [shop?.logo_url]);
 
   useEffect(() => {
     if (shop) return;
@@ -234,7 +240,7 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
   ).length;
 
   const step = STEPS[stepIndex];
-  const busy = saving || shopSaving;
+  const busy = saving || shopSaving || logoBusy;
 
   const goToStep = (index: number) => {
     if (!shop && index > 0) return;
@@ -458,6 +464,10 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSaveLogo = async (value: string | null) => {
+    await updateShop({ logo_url: value });
   };
 
   const handleLogo = async () => {
@@ -973,31 +983,15 @@ export function ShopSetup({ onCompleted, onCancel, initialError }: ShopSetupProp
 
   const renderLogo = () => (
     <div className="space-y-4">
-      <div className="flex items-start gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-200/70">
-        <ImageIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-400" />
-        <p>
-          {t("Logo uploads are not enabled yet. Paste a public image URL, or skip this step and add a logo later from Settings.")}
-        </p>
-      </div>
-
-      <div className="space-y-1.5">
-        <Label htmlFor="setup-logo" className="text-xs font-semibold text-emerald-100">
-          {t("Logo URL")} <span className="text-[10px] font-normal text-emerald-200/50">{t("Optional")}</span>
-        </Label>
-        <Input
-          id="setup-logo"
-          value={logoUrl}
-          onChange={(event) => setLogoUrl(event.target.value)}
-          placeholder="https://example.com/logo.png"
-          className="rounded-xl border-emerald-500/25 bg-slate-800/70 text-white placeholder:text-slate-500 focus:border-emerald-400"
-        />
-      </div>
-
-      {logoUrl.trim() && /^https?:\/\//i.test(logoUrl.trim()) ? (
-        <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-2xl border border-emerald-500/20 bg-slate-800/60">
-          <img src={logoUrl.trim()} alt={t("Shop logo preview")} className="h-full w-full object-cover" />
-        </div>
-      ) : null}
+      <ShopLogoManager
+        logoUrl={logoUrl}
+        onLogoChange={setLogoUrl}
+        onSaveLogo={handleSaveLogo}
+        shopId={shop?.id}
+        disabled={saving || shopSaving}
+        variant="onboarding"
+        onBusyChange={setLogoBusy}
+      />
 
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between">
         <Button type="button" variant="ghost" onClick={() => skipStep("logo")} disabled={busy} className="text-emerald-200/70 hover:bg-emerald-500/10 hover:text-white">

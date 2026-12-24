@@ -117,6 +117,12 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [readNotifications, setReadNotifications] = useState<Set<string>>(new Set());
+  const [logoFailed, setLogoFailed] = useState(false);
+
+  const shopLogoUrl = shop?.logo_url || "";
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [shopLogoUrl]);
 
   const currency = shop?.currency || "DZD";
   const formatMoney = (value: number) =>
@@ -525,13 +531,23 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">{t("Dashboard")}</h1>
-          <p className="text-muted-foreground mt-1">
-            {shop?.name
-              ? t("Welcome back to {shop}. Here is what is happening today.", { shop: shop.name })
-              : t("Welcome back. Here is what is happening today.")}
-          </p>
+        <div className="flex items-start gap-3">
+          {shopLogoUrl && !logoFailed ? (
+            <img
+              src={shopLogoUrl}
+              alt={shop?.name || t("Shop Logo")}
+              className="mt-0.5 h-12 w-12 flex-shrink-0 rounded-xl border border-border object-cover shadow-sm"
+              onError={() => setLogoFailed(true)}
+            />
+          ) : null}
+          <div>
+            <h1 className="text-3xl font-bold text-foreground">{t("Dashboard")}</h1>
+            <p className="text-muted-foreground mt-1">
+              {shop?.name
+                ? t("Welcome back to {shop}. Here is what is happening today.", { shop: shop.name })
+                : t("Welcome back. Here is what is happening today.")}
+            </p>
+          </div>
         </div>
         <Button variant="outline" onClick={() => void load()} disabled={loading}>
           {loading ? (

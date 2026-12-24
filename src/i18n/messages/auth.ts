@@ -270,8 +270,6 @@ export const authAr: Record<string, string> = {
   "Manager": "مدير",
   "Receptionist": "موظف استقبال",
   "Add a team member": "إضافة عضو فريق",
-  "Logo uploads are not enabled yet. Paste a public image URL, or skip this step and add a logo later from Settings.":
-    "رفع الشعارات غير مفعّل بعد. الصق رابط صورة عامًا، أو تخطَّ هذه الخطوة وأضف شعارًا لاحقًا من الإعدادات.",
   "Logo URL": "رابط الشعار",
   "Shop logo preview": "معاينة شعار المتجر",
   "Your shop": "متجرك",

@@ -16,6 +16,13 @@ Apply in this order:
 | `20261207001000_subscription_requests.sql` | Owner-plan requests, locked subscriptions and staff activation RPC |
 | `20261211000100_business_hours_slot_overlap_tax.sql` | Configurable shop hours/slots/VAT, overlap-safe appointments |
 | `20261212000100_default_slot_interval_15.sql` | Quarter-hour booking grid (15-minute default spacing) |
+| `20261207001100_employee_rating_default.sql` | New employees start with a 0 rating |
+| `20261208000100_payroll_commissions.sql` | Payroll base salary and commission fields |
+| `20261209000100_dashboard_sales_status_goal.sql` | Sale payment status and dashboard revenue goal |
+| `20261209000200_lock_subscription_activation.sql` | Locks subscription activation behind staff/service role |
+| `20261214000100_public_booking_hardening.sql` | Hardens public booking and cancellation tokens |
+| `20261215000100_multitenant_onboarding.sql` | Multi-tenant onboarding fields and RPCs |
+| `20261224000100_shop_logo_storage.sql` | Public-read `shop-logos` bucket with owner-scoped upload/list/delete policies (2 MB; PNG/JPEG/WebP) |
 
 ## Safety
 

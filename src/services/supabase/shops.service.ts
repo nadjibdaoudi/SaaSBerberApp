@@ -53,7 +53,7 @@ export interface CreateShopInput {
   address?: string;
   city?: string;
   country?: string;
-  logo_url?: string;
+  logo_url?: string | null;
   business_type?: string;
   currency?: string;
   timezone?: string;
@@ -71,7 +71,7 @@ export interface UpdateShopInput {
   address?: string;
   city?: string;
   country?: string;
-  logo_url?: string;
+  logo_url?: string | null;
   business_type?: string;
   currency?: string;
   timezone?: string;
@@ -230,7 +230,9 @@ export const shopsService = {
     if (typeof updates.country === "string") {
       sanitizedPayload.country = updates.country.trim() || null;
     }
-    if (typeof updates.logo_url === "string") {
+    if (updates.logo_url === null) {
+      sanitizedPayload.logo_url = null;
+    } else if (typeof updates.logo_url === "string") {
       sanitizedPayload.logo_url = updates.logo_url.trim() || null;
     }
     if (typeof updates.currency === "string") {

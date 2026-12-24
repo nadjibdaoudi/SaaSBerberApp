@@ -42,7 +42,7 @@ export async function resolveShop(supabase, slug) {
   if (slug) {
     const { data, error } = await supabase
       .from('shops')
-      .select('id,name,slug,currency,timezone,business_hours,slot_interval,tax_rate,public_api_key')
+      .select('id,name,slug,currency,logo_url,timezone,business_hours,slot_interval,tax_rate,public_api_key')
       .eq('slug', slug)
       .maybeSingle();
     if (error) throw error;
@@ -52,13 +52,23 @@ export async function resolveShop(supabase, slug) {
   // fallback: single-shop setups only
   const { data, error } = await supabase
     .from('shops')
-    .select('id,name,slug,currency,timezone,business_hours,slot_interval,tax_rate,public_api_key')
+    .select('id,name,slug,currency,logo_url,timezone,business_hours,slot_interval,tax_rate,public_api_key')
     .order('created_at', { ascending: true })
     .limit(2);
   if (error) throw error;
   if (!data || data.length === 0) throw new Error('No shop found.');
   if (data.length > 1) throw new Error('shop slug is required.');
   return data[0];
+}
+
+export function publicShop(shop) {
+  return {
+    id: shop.id,
+    name: shop.name,
+    slug: shop.slug,
+    currency: shop.currency || 'DZD',
+    logo_url: shop.logo_url || null,
+  };
 }
 
 export function to24h(time) {

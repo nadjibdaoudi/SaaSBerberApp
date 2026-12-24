@@ -1,4 +1,4 @@
-import { cors, getAdminClient, getShopSlug, json, resolveShop } from './_supabase.js';
+import { cors, getAdminClient, getShopSlug, json, publicShop, resolveShop } from './_supabase.js';
 import { filterServiceEmployees } from './_availability.js';
 
 function clean(value) {
@@ -43,7 +43,7 @@ export default async function handler(req, res) {
     const employees = filterServiceEmployees(data || [], service);
 
     return json(res, 200, {
-      shop: { id: shop.id, name: shop.name, slug: shop.slug, currency: shop.currency || 'DZD' },
+      shop: publicShop(shop),
       barbers: employees.map((e) => ({
         id: e.id,
         name: e.name,
