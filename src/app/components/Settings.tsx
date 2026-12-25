@@ -4,6 +4,7 @@ import { useShopContext } from "../../contexts/ShopContext";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
+import { Textarea } from "./ui/textarea";
 import { Label } from "./ui/label";
 import { Badge } from "./ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "./ui/tabs";
@@ -100,6 +101,7 @@ export function Settings({ onNavigate }: SettingsProps) {
   const [shopTimezone, setShopTimezone] = useState("Africa/Algiers");
   const [shopMonthlyGoal, setShopMonthlyGoal] = useState("0");
   const [shopLogoUrl, setShopLogoUrl] = useState("");
+  const [shopAboutText, setShopAboutText] = useState("");
   const [shopOpenTime, setShopOpenTime] = useState("09:00");
   const [shopCloseTime, setShopCloseTime] = useState("19:00");
   const [shopSlotInterval, setShopSlotInterval] = useState("15");
@@ -136,6 +138,7 @@ export function Settings({ onNavigate }: SettingsProps) {
     setShopTimezone(source.timezone || "Africa/Algiers");
     setShopMonthlyGoal(String(source.monthly_revenue_goal ?? 0));
     setShopLogoUrl(source.logo_url || "");
+    setShopAboutText(source.about_text || "");
 
     const hours = source.business_hours ?? DEFAULT_BUSINESS_HOURS;
     const days = Object.entries(hours);
@@ -227,6 +230,10 @@ export function Settings({ onNavigate }: SettingsProps) {
       setShopSaveError(t("Logo URL must start with http:// or https://"));
       return;
     }
+    if (shopAboutText.trim().length > 1000) {
+      setShopSaveError(t("About Us text must be 1000 characters or fewer."));
+      return;
+    }
 
     try {
       const payload = {
@@ -244,6 +251,7 @@ export function Settings({ onNavigate }: SettingsProps) {
         tax_rate: taxRate,
         monthly_revenue_goal: Number(shopMonthlyGoal || 0),
         logo_url: logoValue || null,
+        about_text: shopAboutText.trim(),
       };
 
       if (shop) {
@@ -572,6 +580,26 @@ export function Settings({ onNavigate }: SettingsProps) {
                     disabled={shopSaving}
                     onBusyChange={setLogoBusy}
                   />
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="shop-about-text-input">{t("About Us text")}</Label>
+                    <Textarea
+                      id="shop-about-text-input"
+                      value={shopAboutText}
+                      onChange={(e) => setShopAboutText(e.target.value)}
+                      rows={4}
+                      maxLength={1000}
+                      placeholder={t("Shown in the About us section on your Arwah booking site. Leave empty to use the default text.")}
+                    />
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[11px] text-muted-foreground">
+                        {t("Shown in the About us section on your Arwah booking site. Leave empty to use the default text.")}
+                      </p>
+                      <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                        {shopAboutText.trim().length}/1000
+                      </span>
+                    </div>
+                  </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">

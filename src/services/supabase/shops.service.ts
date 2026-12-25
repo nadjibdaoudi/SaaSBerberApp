@@ -30,6 +30,7 @@ export interface Shop {
   city: string | null;
   country: string | null;
   logo_url: string | null;
+  about_text?: string;
   business_type?: string | null;
   currency: string;
   timezone: string;
@@ -54,6 +55,7 @@ export interface CreateShopInput {
   city?: string;
   country?: string;
   logo_url?: string | null;
+  about_text?: string;
   business_type?: string;
   currency?: string;
   timezone?: string;
@@ -72,6 +74,7 @@ export interface UpdateShopInput {
   city?: string;
   country?: string;
   logo_url?: string | null;
+  about_text?: string;
   business_type?: string;
   currency?: string;
   timezone?: string;
@@ -177,8 +180,21 @@ export const shopsService = {
       const { data, error } = await supabase.rpc("create_shop_for_owner", args);
 
       if (!error) {
+        let created = data as Shop;
+        const aboutText = input.about_text?.trim();
+        if (created?.id && aboutText) {
+          const { data: updated, error: updateError } = await supabase
+            .from("shops")
+            .update({ about_text: aboutText, updated_at: new Date().toISOString() })
+            .eq("id", created.id)
+            .eq("owner_id", userData.user.id)
+            .select()
+            .single();
+          if (updateError) throw new Error(updateError.message || "Failed to save shop about text.");
+          if (updated) created = updated as Shop;
+        }
         clearShopCache();
-        return data as Shop;
+        return created;
       }
 
       lastError = error;
@@ -234,6 +250,9 @@ export const shopsService = {
       sanitizedPayload.logo_url = null;
     } else if (typeof updates.logo_url === "string") {
       sanitizedPayload.logo_url = updates.logo_url.trim() || null;
+    }
+    if (typeof updates.about_text === "string") {
+      sanitizedPayload.about_text = updates.about_text.trim();
     }
     if (typeof updates.currency === "string") {
       sanitizedPayload.currency = updates.currency.trim();
