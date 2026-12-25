@@ -112,4 +112,22 @@ export const commonAr: Record<string, string> = {
   'Could not save the logo. Please try again.': 'تعذّر حفظ الشعار. يرجى المحاولة مرة أخرى.',
   'No shop is linked yet. Save your shop details before uploading a logo.':
     'لا يوجد متجر مرتبط بعد. احفظ بيانات متجرك قبل رفع الشعار.',
+  // Shop style gallery uploads
+  'Select a gallery image first.': 'اختر صورة معرض أولًا.',
+  'Gallery image must be a PNG, JPG, or WebP image.':
+    'يجب أن تكون صورة المعرض بصيغة PNG أو JPG أو WebP.',
+  'The selected gallery image is empty.': 'ملف صورة المعرض المحدد فارغ.',
+  'Gallery image must be 5 MB or smaller.': 'يجب ألا يتجاوز حجم صورة المعرض 5 ميغابايت.',
+  'Please sign in again before uploading a gallery image.':
+    'يرجى تسجيل الدخول مجددًا قبل رفع صورة المعرض.',
+  'You do not have permission to upload images for this shop.':
+    'ليس لديك إذن لرفع صور لهذا المتجر.',
+  'Gallery storage is not configured yet. Please contact support.':
+    'لم يتم إعداد تخزين صور المعرض بعد. يرجى التواصل مع الدعم.',
+  'Could not upload the gallery image. Please try again.':
+    'تعذّر رفع صورة المعرض. يرجى المحاولة مرة أخرى.',
+  'Could not delete the gallery image file from storage.':
+    'تعذّر حذف ملف صورة المعرض من التخزين.',
+  'You do not have permission to remove this gallery image file.':
+    'ليس لديك إذن لحذف ملف صورة المعرض هذا.',
 };

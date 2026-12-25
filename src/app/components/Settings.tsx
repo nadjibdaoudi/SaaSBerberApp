@@ -33,6 +33,7 @@ import {
   Copy,
   Check,
   Link2,
+  Images,
 } from "lucide-react";
 import {
   DEFAULT_BUSINESS_HOURS,
@@ -40,6 +41,7 @@ import {
 } from "../../services/supabase/shops.service";
 import { useI18n } from "../../i18n";
 import { ShopLogoManager } from "../../components/ShopLogoManager";
+import { StyleLooksManager } from "../../components/StyleLooksManager";
 import {
   buildArwahBookingUrl,
   copyTextToClipboard,
@@ -411,14 +413,18 @@ export function Settings({ onNavigate }: SettingsProps) {
       )}
 
       <Tabs defaultValue="shop" className="space-y-6">
-        <TabsList className="grid grid-cols-2 max-w-md">
+        <TabsList className="grid grid-cols-3 max-w-xl">
           <TabsTrigger value="shop" className="flex items-center gap-2">
             <Store className="w-4 h-4" />
-            {t("Shop Business Details")}
+            {t("Shop Details")}
+          </TabsTrigger>
+          <TabsTrigger value="gallery" className="flex items-center gap-2">
+            <Images className="w-4 h-4" />
+            {t("Style Gallery")}
           </TabsTrigger>
           <TabsTrigger value="profile" className="flex items-center gap-2">
             <User className="w-4 h-4" />
-            {t("Personal Profile")}
+            {t("Profile")}
           </TabsTrigger>
         </TabsList>
 
@@ -818,7 +824,12 @@ export function Settings({ onNavigate }: SettingsProps) {
           </div>
         </TabsContent>
 
-        {/* Tab 2: Profile Settings */}
+        {/* Tab 2: Style Gallery */}
+        <TabsContent value="gallery" className="space-y-6">
+          <StyleLooksManager shopId={shop?.id} />
+        </TabsContent>
+
+        {/* Tab 3: Profile Settings */}
         <TabsContent value="profile" className="space-y-6">
           {profileSaveSuccess && (
             <div className="flex items-center gap-3 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 animate-in fade-in">
