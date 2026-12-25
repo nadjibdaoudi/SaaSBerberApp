@@ -28,7 +28,11 @@ import {
   Globe,
   Scissors,
   Hash,
-  Percent
+  Percent,
+  ExternalLink,
+  Copy,
+  Check,
+  Link2,
 } from "lucide-react";
 import {
   DEFAULT_BUSINESS_HOURS,
@@ -36,6 +40,10 @@ import {
 } from "../../services/supabase/shops.service";
 import { useI18n } from "../../i18n";
 import { ShopLogoManager } from "../../components/ShopLogoManager";
+import {
+  buildArwahBookingUrl,
+  copyTextToClipboard,
+} from "../../lib/bookingLinks";
 
 interface SettingsProps {
   onNavigate?: (page: string) => void;
@@ -98,8 +106,13 @@ export function Settings({ onNavigate }: SettingsProps) {
   const [shopSaveSuccess, setShopSaveSuccess] = useState(false);
   const [shopSaveError, setShopSaveError] = useState<string | null>(null);
   const [logoBusy, setLogoBusy] = useState(false);
+  const [bookingLinkCopied, setBookingLinkCopied] = useState(false);
 
   const [isSigningOut, setIsSigningOut] = useState(false);
+
+  const savedSlug = (shop?.slug || "").trim();
+  const bookingUrl = buildArwahBookingUrl(savedSlug);
+  const bookingSlugHasUnsavedChanges = Boolean(savedSlug) && shopSlug.trim() !== savedSlug;
 
   useEffect(() => {
     if (profile) {
@@ -247,6 +260,17 @@ export function Settings({ onNavigate }: SettingsProps) {
 
   const handleSaveShopLogo = async (value: string | null) => {
     await updateShop({ logo_url: value });
+  };
+
+  const handleCopyBookingLink = async () => {
+    if (!bookingUrl) return;
+    try {
+      await copyTextToClipboard(bookingUrl);
+      setBookingLinkCopied(true);
+      setTimeout(() => setBookingLinkCopied(false), 2500);
+    } catch {
+      setBookingLinkCopied(false);
+    }
   };
 
   const handleResetShop = async () => {
@@ -467,6 +491,57 @@ export function Settings({ onNavigate }: SettingsProps) {
                     <span className="text-foreground">{formatDate(shop?.created_at).split(",")[0]}</span>
                   </div>
                 </div>
+
+                {bookingUrl && (
+                  <div className="w-full border-t pt-4 space-y-2.5 text-left">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                      <Link2 className="w-4 h-4 text-primary" />
+                      {t("Public booking link")}
+                    </div>
+                    <p
+                      id="shop-booking-link-url"
+                      className="rounded-lg bg-muted/60 px-2.5 py-2 text-[11px] font-mono text-muted-foreground break-all"
+                    >
+                      {bookingUrl}
+                    </p>
+                    <Button asChild size="sm" className="w-full">
+                      <a
+                        id="shop-booking-link-button"
+                        href={bookingUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                        {t("Open booking website")}
+                      </a>
+                    </Button>
+                    <Button
+                      id="copy-booking-link-button"
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="w-full"
+                      onClick={handleCopyBookingLink}
+                    >
+                      {bookingLinkCopied ? (
+                        <>
+                          <Check className="w-4 h-4 text-emerald-500" />
+                          {t("Booking link copied")}
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-4 h-4" />
+                          {t("Copy booking link")}
+                        </>
+                      )}
+                    </Button>
+                    {bookingSlugHasUnsavedChanges && (
+                      <p className="text-[11px] leading-snug text-amber-600 dark:text-amber-400">
+                        {t("Save your changes to update the public booking link.")}
+                      </p>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
 
