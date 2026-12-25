@@ -906,27 +906,30 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
 
             <div className="space-y-3">
               <a
-                href="mailto:support@barberhub.com"
+                href="mailto:Nadjibdaoudi2005@gmail.com"
                 className="flex items-center gap-3 p-3.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-emerald-500/20 transition-all text-sm group"
               >
                 <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400 group-hover:bg-emerald-500/20">
                   <Mail className="w-4 h-4" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="font-semibold text-white">{t("Email Support")}</p>
-                  <p className="text-xs text-emerald-300/80">support@barberhub.com</p>
+                  <p className="break-all text-xs text-emerald-300/80">Nadjibdaoudi2005@gmail.com</p>
                 </div>
               </a>
 
-              <div className="flex items-center gap-3 p-3.5 rounded-xl bg-slate-800/60 border border-emerald-500/20 text-sm">
-                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400">
+              <a
+                href="tel:0664603307"
+                className="flex items-center gap-3 p-3.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-emerald-500/20 transition-all text-sm group"
+              >
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400 group-hover:bg-emerald-500/20">
                   <Phone className="w-4 h-4" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="font-semibold text-white">{t("Direct Support Line")}</p>
-                  <p className="text-xs text-emerald-300/80">{t("+1 (800) 555-0199 (Mon - Fri)")}</p>
+                  <p className="text-xs text-emerald-300/80" dir="ltr">0664603307</p>
                 </div>
-              </div>
+              </a>
             </div>
 
             <div className="pt-2">
