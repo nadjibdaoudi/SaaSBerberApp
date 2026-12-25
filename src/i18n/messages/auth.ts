@@ -307,4 +307,21 @@ export const authAr: Record<string, string> = {
   "Loading workspace...": "جارٍ تحميل مساحة العمل...",
   "We could not create your shop automatically. Please retry below.":
     "لم نتمكن من إنشاء متجرك تلقائيًا. يرجى المحاولة مرة أخرى أدناه.",
+  // Auth error feedback
+  "This email is already registered. Sign in or use another email address.":
+    "هذا البريد مسجّل مسبقًا. سجّل الدخول أو استخدم بريدًا إلكترونيًا آخر.",
+  "Too many email attempts. Please wait a few minutes and try again.":
+    "تم إرسال عدد كبير من رسائل البريد. يرجى الانتظار بضع دقائق ثم المحاولة مرة أخرى.",
+  "Could not send the confirmation email. Please try again in a few minutes.":
+    "تعذّر إرسال بريد التأكيد. يرجى المحاولة مرة أخرى بعد بضع دقائق.",
+  "New account sign-ups are currently disabled. Please contact support.":
+    "إنشاء الحسابات الجديدة معطّل حاليًا. يرجى التواصل مع الدعم.",
+  "Could not connect to the authentication service. Check your connection and try again.":
+    "تعذّر الاتصال بخدمة المصادقة. تحقق من اتصالك وحاول مرة أخرى.",
+  "Could not create your account or send the confirmation email right now. Please try again in a few minutes.":
+    "تعذّر إنشاء حسابك أو إرسال بريد التأكيد حاليًا. يرجى المحاولة مرة أخرى بعد بضع دقائق.",
+  "The authentication service is temporarily unavailable. Please try again in a few minutes.":
+    "خدمة المصادقة غير متاحة مؤقتًا. يرجى المحاولة مرة أخرى بعد بضع دقائق.",
+  "Could not create your account. Please try again.":
+    "تعذّر إنشاء حسابك. يرجى المحاولة مرة أخرى.",
 };

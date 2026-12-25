@@ -29,6 +29,7 @@ import {
 } from "../../lib/pendingPlan";
 import { clearShopDraft, saveShopDraft } from "../../lib/onboardingDraft";
 import { shopsService } from "../../services/supabase/shops.service";
+import { getAuthErrorMessage } from "../../lib/authErrors";
 import { useI18n } from "../../i18n";
 
 const SIGNUP_PLANS: { value: SignupPlan; label: string; price: string }[] = [
@@ -98,17 +99,13 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
       if (error) {
         throw error;
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error(`Supabase OAuth error for ${providerName}:`, error);
       setErrorMsg(
-        error?.message
-          ? t("{provider} sign-in failed: {message}", {
-              provider: providerName,
-              message: error.message,
-            })
-          : t("{provider} sign-in failed. Please try again.", {
-              provider: providerName,
-            })
+        t("{provider} sign-in failed: {message}", {
+          provider: providerName,
+          message: getAuthErrorMessage(error, "oauth", t),
+        })
       );
       setLoadingProvider(null);
     }
@@ -134,8 +131,9 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
         setEmailNotice(
           t("If this email is registered, a reset link is on its way. Check your inbox and spam folder.")
         );
-      } catch (error: any) {
-        setErrorMsg(error?.message || t("Could not send the reset email."));
+      } catch (error: unknown) {
+        console.error("Supabase password reset error:", error);
+        setErrorMsg(getAuthErrorMessage(error, "reset", t));
       } finally {
         setEmailBusy(false);
       }
@@ -252,18 +250,11 @@ export function Login({ onNavigate, initialMode = "signin" }: LoginProps) {
         if (error) throw error;
         // The auth listener in Layout switches to the dashboard.
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Supabase email auth error:", error);
-      const message: string = error?.message || t("Authentication failed.");
-      if (message.toLowerCase().includes("email not confirmed")) {
-        setErrorMsg(
-          t("Your email is not confirmed yet. Open the confirmation link we sent you, then sign in.")
-        );
-      } else if (message.toLowerCase().includes("invalid login credentials")) {
-        setErrorMsg(t("Incorrect email or password."));
-      } else {
-        setErrorMsg(message);
-      }
+      setErrorMsg(
+        getAuthErrorMessage(error, mode === "signup" ? "signup" : "signin", t)
+      );
     } finally {
       setEmailBusy(false);
     }
