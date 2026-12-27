@@ -167,6 +167,17 @@ export function isPastSlot(dateIso, time, shop) {
   return (minutesOf(normalized) ?? 0) <= now.minutes;
 }
 
+/**
+ * Removes slots that are already in the past for the shop's timezone.
+ * Today's grid should only show future times (available or blocked by a real
+ * appointment), never rows that look unavailable merely because they passed.
+ */
+export function filterPastSlots(availability, dateIso, shop) {
+  return (Array.isArray(availability) ? availability : []).filter(
+    (slot) => slot && !isPastSlot(dateIso, slot.time, shop)
+  );
+}
+
 export function filterServiceEmployees(employees, service) {
   const list = Array.isArray(employees) ? employees : [];
   const assigned = Array.isArray(service?.employee_ids)

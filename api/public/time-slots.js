@@ -1,6 +1,7 @@
 import { cors, getAdminClient, getShopSlug, json, publicShop, resolveShop, to12h } from './_supabase.js';
 import {
   buildAvailability,
+  filterPastSlots,
   filterServiceEmployees,
   getShopDayHours,
   getNowInZone,
@@ -124,6 +125,11 @@ export default async function handler(req, res) {
       interval: shop.slot_interval || 15,
     });
 
+    // Past times are not bookable. Hide them from today's grid so an empty
+    // schedule does not look full of unavailable slots; only real conflicts
+    // (booked chairs/barbers) remain visible as unavailable.
+    const visibleAvailability = filterPastSlots(result.availability, date, shop);
+
     return json(res, 200, {
       shop: publicShop(shop),
       date,
@@ -134,10 +140,10 @@ export default async function handler(req, res) {
       close: result.close,
       duration: result.duration,
       slotInterval: shop.slot_interval || 15,
-      timeSlots: result.timeSlots.map(to12h),
-      availability: result.availability.map((slot) => ({
+      timeSlots: visibleAvailability.map((slot) => to12h(slot.time)),
+      availability: visibleAvailability.map((slot) => ({
         time: to12h(slot.time),
-        available: slot.available,
+        available: Boolean(slot.available),
       })),
     });
   } catch (err) {

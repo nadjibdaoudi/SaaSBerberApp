@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildAvailability,
+  filterPastSlots,
   generateSlots,
   getEmployeeDayHours,
   getShopDayHours,
@@ -180,4 +181,13 @@ test('shop-level availability is used only when no staff is configured', () => {
   const map = availableMap(result);
   assert.equal(map.get('10:00'), false);
   assert.equal(map.get('10:30'), true);
+});
+
+test('filterPastSlots hides passed times and keeps real future conflicts', () => {
+  const slots = [
+    { time: '09:00', available: true },
+    { time: '10:00', available: false },
+  ];
+  assert.deepEqual(filterPastSlots(slots, '2000-01-01', shop), []);
+  assert.deepEqual(filterPastSlots(slots, '2999-01-01', shop), slots);
 });
