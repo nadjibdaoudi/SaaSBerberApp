@@ -427,7 +427,7 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
         id: `appointment-${appointment.id}`,
         type: "appointment",
         title: t("Appointment scheduled"),
-        description: `${clientById.get(appointment.clientId)?.name || t("Client")} · ${t(
+        description: `${appointment.customerName || clientById.get(appointment.clientId)?.name || t("Client")} · ${t(
           "{date} at {time}",
           { date: appointment.date.toLocaleDateString(), time: appointment.time }
         )}`,
@@ -804,10 +804,11 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
               <div className="space-y-3">
                 {upcomingAppointments.map((appt) => {
                   const client = clients.find((c) => c.id === appt.clientId);
+                  const displayName = appt.customerName || client?.name || t("Client");
                   return (
                     <div key={appt.id} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/30 border">
                       <div className="min-w-0">
-                        <p className="font-medium text-sm truncate">{client?.name || t("Client")}</p>
+                        <p className="font-medium text-sm truncate">{displayName}</p>
                         <p className="text-xs text-muted-foreground">{t("{date} at {time}", { date: appt.date.toLocaleDateString(), time: appt.time })}</p>
                         {appt.notes?.includes("Online booking") ? (
                           <span className="inline-block mt-1 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-primary/10 text-primary">

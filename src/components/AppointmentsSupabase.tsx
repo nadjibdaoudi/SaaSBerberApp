@@ -90,7 +90,7 @@ export function AppointmentsSupabase() {
 
     return {
       ...apt,
-      clientName: client?.name || t("Unknown Client"),
+      clientName: apt.customerName || client?.name || t("Unknown Client"),
       serviceName: service?.name || t("Unknown Service"),
       employeeName: employee?.name || t("Unknown Employee"),
     };
