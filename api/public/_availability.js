@@ -242,8 +242,8 @@ export function buildAvailability({
       duration,
       open: shopDay.open,
       close: shopDay.close,
-      timeSlots: slots,
-      availability: slots.map((time) => ({ time, available: false })),
+      timeSlots: [],
+      availability: [],
     };
   }
 
@@ -277,6 +277,10 @@ export function buildAvailability({
   }
 
   let anyWorkingDay = false;
+  // Slots that fit inside at least one candidate's working day. Slots outside
+  // working hours are removed from the grid entirely (they are not bookings);
+  // only real appointment conflicts remain visible as unavailable.
+  const workingSlots = new Set();
 
   for (const employee of candidates) {
     const employeeDay = getEmployeeDayHours(employee, date, shopDay);
@@ -293,6 +297,7 @@ export function buildAvailability({
     for (const time of slots) {
       const start = slotStarts.get(time);
       if (start < employeeStart || start + duration > employeeEnd) continue;
+      workingSlots.add(time);
       if (isPastSlot(date, time, shop)) continue;
 
       const blocked = employeeAppointments.some((appointment) => {
@@ -310,14 +315,16 @@ export function buildAvailability({
     }
   }
 
+  const visibleSlots = slots.filter((time) => workingSlots.has(time));
+
   return {
     closed: false,
     barberOff: Boolean(barberId) && !anyWorkingDay,
     duration,
     open: shopDay.open,
     close: shopDay.close,
-    timeSlots: slots,
-    availability: slots.map((time) => ({ time, available: available.has(time) })),
+    timeSlots: visibleSlots,
+    availability: visibleSlots.map((time) => ({ time, available: available.has(time) })),
   };
 }
 

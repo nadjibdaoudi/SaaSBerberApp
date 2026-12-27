@@ -117,10 +117,29 @@ test('employee schedule narrows the shop day', () => {
     barberId: 'e1',
   });
   const map = availableMap(result);
-  assert.equal(map.get('09:30'), false);
+  assert.equal(map.has('09:30'), false, 'slots outside the shift are not shown at all');
   assert.equal(map.get('10:00'), true);
   assert.equal(map.get('11:30'), true);
-  assert.equal(map.get('12:00'), false);
+  assert.equal(map.has('12:00'), false);
+});
+
+test('slots outside the barber working hours are hidden, real conflicts stay unavailable', () => {
+  const result = buildAvailability({
+    shop,
+    date: MONDAY,
+    service: { id: 'service-1', duration: 30 },
+    employees: [{ id: 'e1', name: 'A', service_ids: [], schedule: { 1: { start: '10:00', end: '12:00' } } }],
+    appointments: [{ time: '10:30', duration: 30, employee_id: 'e1' }],
+    barberId: 'e1',
+  });
+  const map = availableMap(result);
+  assert.equal(result.timeSlots[0], '10:00');
+  assert.equal(result.timeSlots[result.timeSlots.length - 1], '11:30');
+  assert.equal(map.has('08:00'), false, 'before the shift is not shown as a phantom booking');
+  assert.equal(map.has('12:00'), false, 'after the shift is not shown as a phantom booking');
+  assert.equal(map.get('10:15'), false, 'overlapping a real appointment stays unavailable');
+  assert.equal(map.get('10:30'), false, 'the booked start time stays unavailable');
+  assert.equal(map.get('11:00'), true);
 });
 
 test('an off-day barber is reported as off instead of showing shop slots', () => {
@@ -136,7 +155,7 @@ test('an off-day barber is reported as off instead of showing shop slots', () =>
     barberId: 'e1',
   });
   assert.equal(result.barberOff, true);
-  assert.equal(result.availability.every((slot) => slot.available === false), true);
+  assert.deepEqual(result.availability, []);
 });
 
 test('a closed shop returns no availability', () => {
