@@ -31,6 +31,7 @@ import {
   BadgeDollarSign,
   UserCheck,
   Trophy,
+  Phone,
 } from "lucide-react";
 import { clientsService, type Client } from "../../services/supabase/clients.service";
 import {
@@ -805,10 +806,20 @@ export function NewDashboard({ onNavigate }: NewDashboardProps = {}) {
                 {upcomingAppointments.map((appt) => {
                   const client = clients.find((c) => c.id === appt.clientId);
                   const displayName = appt.customerName || client?.name || t("Client");
+                  const displayPhone = appt.customerPhone || client?.phone || "";
                   return (
                     <div key={appt.id} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/30 border">
                       <div className="min-w-0">
                         <p className="font-medium text-sm truncate">{displayName}</p>
+                        {displayPhone ? (
+                          <a
+                            href={`tel:${displayPhone.replace(/[^+\d]/g, "")}`}
+                            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                          >
+                            <Phone className="w-3 h-3" />
+                            <span dir="ltr">{displayPhone}</span>
+                          </a>
+                        ) : null}
                         <p className="text-xs text-muted-foreground">{t("{date} at {time}", { date: appt.date.toLocaleDateString(), time: appt.time })}</p>
                         {appt.notes?.includes("Online booking") ? (
                           <span className="inline-block mt-1 text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-primary/10 text-primary">

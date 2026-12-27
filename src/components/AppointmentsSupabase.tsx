@@ -7,7 +7,7 @@ import { Label } from "../app/components/ui/label";
 import { Badge } from "../app/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../app/components/ui/select";
 import { Card, CardContent } from "../app/components/ui/card";
-import { Plus, Calendar as CalendarIcon, Clock, User, Briefcase, CheckCircle, XCircle, Loader2, Trash2, AlertTriangle } from "lucide-react";
+import { Plus, Calendar as CalendarIcon, Clock, User, Phone, Briefcase, CheckCircle, XCircle, Loader2, Trash2, AlertTriangle } from "lucide-react";
 import { appointmentsService, Appointment } from "../services/supabase/appointments.service";
 import { clientsService, Client } from "../services/supabase/clients.service";
 import { servicesService, Service } from "../services/supabase/services.service";
@@ -91,6 +91,7 @@ export function AppointmentsSupabase() {
     return {
       ...apt,
       clientName: apt.customerName || client?.name || t("Unknown Client"),
+      clientPhone: apt.customerPhone || client?.phone || "",
       serviceName: service?.name || t("Unknown Service"),
       employeeName: employee?.name || t("Unknown Employee"),
     };
@@ -121,9 +122,21 @@ export function AppointmentsSupabase() {
       label: t("Client"),
       sortable: true,
       render: (appointment) => (
-        <div className="flex items-center gap-2">
-          <User className="w-4 h-4 text-muted-foreground" />
-          <span className="font-medium">{appointment.clientName}</span>
+        <div className="flex items-start gap-2">
+          <User className="w-4 h-4 text-muted-foreground mt-0.5" />
+          <div className="min-w-0">
+            <div className="font-medium">{appointment.clientName}</div>
+            {appointment.clientPhone ? (
+              <a
+                href={`tel:${appointment.clientPhone.replace(/[^+\d]/g, "")}`}
+                onClick={(e) => e.stopPropagation()}
+                className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+              >
+                <Phone className="w-3 h-3" />
+                <span dir="ltr">{appointment.clientPhone}</span>
+              </a>
+            ) : null}
+          </div>
         </div>
       ),
     },

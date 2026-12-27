@@ -13,7 +13,9 @@ export interface Appointment {
   price: number;
   notes?: string;
   customerName?: string;
+  customerPhone?: string;
   clientName?: string;
+  clientPhone?: string;
   serviceName?: string;
   employeeName?: string;
   createdAt?: Date;
@@ -33,6 +35,7 @@ function mapAppointment(row: DbRow): Appointment {
     price: Number(row.price ?? 0),
     notes: row.notes ?? undefined,
     customerName: String(row.customer_name ?? "").trim() || undefined,
+    customerPhone: String(row.customer_phone ?? "").trim() || undefined,
     createdAt: parseDate(row.created_at),
     updatedAt: parseDate(row.updated_at),
   };
@@ -50,6 +53,7 @@ function appointmentToDb(input: Partial<Appointment>): DbRow {
   if (input.price !== undefined) row.price = input.price;
   if (input.notes !== undefined) row.notes = input.notes.trim() || null;
   if (input.customerName !== undefined) row.customer_name = input.customerName?.trim() || null;
+  if (input.customerPhone !== undefined) row.customer_phone = input.customerPhone?.trim() || null;
   return row;
 }
 
